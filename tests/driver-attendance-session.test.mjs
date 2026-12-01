@@ -278,3 +278,74 @@ test('Allows out-time once outgoing vehicle in_time and final_reading are comple
 
   assert.equal(result.allowed, true);
 });
+
+test('Backdated closed attendance rows created on a later date never poison dispatch for On-Duty drivers', () => {
+  const toInputDate = (value) => {
+    if (!value) return '';
+    const text = String(value).trim();
+    const iso = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (iso) return `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+    const dmy4 = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (dmy4) return `${dmy4[3]}-${dmy4[2].padStart(2, '0')}-${dmy4[1].padStart(2, '0')}`;
+    return '';
+  };
+
+  // Mirrors registers.tsx canonical date indexing for driver-attendance
+  const indexAttendanceByDate = (recs) => {
+    const activeMap = {};
+    const loggedOutMap = {};
+    for (const rec of recs) {
+      const data = rec.data ?? {};
+      const driverName = String(data.name ?? data.driver_name ?? '').trim();
+      if (!driverName) continue;
+      const canonicalDate =
+        toInputDate(data.date_of_in_time) ||
+        toInputDate(data.date) ||
+        toInputDate(rec.recordDate) ||
+        toInputDate(rec.createdAt);
+      if (!canonicalDate) continue;
+      const outTime = String(data.out_time ?? '').trim();
+      const isLoggedOut = Boolean(outTime && outTime !== '—');
+      if (isLoggedOut) {
+        loggedOutMap[canonicalDate] ??= [];
+        loggedOutMap[canonicalDate].push({ driverName, outTime });
+      } else {
+        activeMap[canonicalDate] ??= [];
+        if (!activeMap[canonicalDate].includes(driverName)) {
+          activeMap[canonicalDate].push(driverName);
+        }
+      }
+    }
+    return { activeMap, loggedOutMap };
+  };
+
+  // Exact scenario from user screenshots:
+  // On 30-11-2026: VICKY, RAJ KUMAR, JASPAL, RAJESH are all On Duty (no out_time).
+  // Backdated records for 29-11-2026 and 28-11-2026 were entered on 30-11-2026 (createdAt = 2026-11-30).
+  const driverAttendanceRecords = [
+    { id: 'a1', createdAt: '2026-11-30T08:55:00Z', recordDate: '2026-11-30', data: { date: '2026-11-30', date_of_in_time: '2026-11-30', name: 'VICKY', in_time: '08:55', out_time: '' } },
+    { id: 'a2', createdAt: '2026-11-30T08:00:00Z', recordDate: '2026-11-30', data: { date: '2026-11-30', date_of_in_time: '2026-11-30', name: 'RAJ KUMAR', in_time: '08:00', out_time: '' } },
+    { id: 'a3', createdAt: '2026-11-30T08:00:00Z', recordDate: '2026-11-30', data: { date: '2026-11-30', date_of_in_time: '2026-11-30', name: 'JASPAL', in_time: '08:00', out_time: '' } },
+    { id: 'a4', createdAt: '2026-11-30T06:15:00Z', recordDate: '2026-11-30', data: { date: '2026-11-30', date_of_in_time: '2026-11-30', name: 'RAJESH', in_time: '06:15', out_time: '' } },
+    // Backdated 29-11-2026 & 28-11-2026 records created on 2026-11-30!
+    { id: 'b1', createdAt: '2026-11-30T10:00:00Z', recordDate: '2026-11-30T10:00:00Z', data: { date: '2026-11-29', date_of_in_time: '2026-11-29', name: 'RAJESH', in_time: '09:00', out_time: '19:06' } },
+    { id: 'b2', createdAt: '2026-11-30T10:01:00Z', recordDate: '2026-11-30T10:01:00Z', data: { date: '2026-11-29', date_of_in_time: '2026-11-29', name: 'SUNIL', in_time: '08:00', out_time: '06:10' } },
+    { id: 'c1', createdAt: '2026-11-30T10:02:00Z', recordDate: '2026-11-30T10:02:00Z', data: { date: '2026-11-28', date_of_in_time: '2026-11-28', name: 'RAJ KUMAR', in_time: '10:30', out_time: '08:30' } },
+    { id: 'c2', createdAt: '2026-11-30T10:03:00Z', recordDate: '2026-11-30T10:03:00Z', data: { date: '2026-11-28', date_of_in_time: '2026-11-28', name: 'VICKY', in_time: '10:00', out_time: '07:50' } },
+    { id: 'c3', createdAt: '2026-11-30T10:04:00Z', recordDate: '2026-11-30T10:04:00Z', data: { date: '2026-11-28', date_of_in_time: '2026-11-28', name: 'JASPAL', in_time: '07:00', out_time: '03:35' } },
+    // Cross-month symmetric date test (Jan 12 vs Dec 01)
+    { id: 'd1', createdAt: '2026-01-12T18:00:00Z', recordDate: '2026-01-12', data: { date: '2026-01-12', date_of_in_time: '2026-01-12', name: 'RAJESH', in_time: '08:00', out_time: '18:00' } },
+  ];
+
+  const { activeMap, loggedOutMap } = indexAttendanceByDate(driverAttendanceRecords);
+
+  // On 2026-11-30: all 4 On-Duty drivers are active and 0 drivers are logged out!
+  assert.deepEqual(activeMap['2026-11-30'], ['VICKY', 'RAJ KUMAR', 'JASPAL', 'RAJESH']);
+  assert.equal(loggedOutMap['2026-11-30'], undefined, 'Closed shifts from 28-11 and 29-11 must NEVER appear under 30-11');
+
+  // On 2026-11-29: only RAJESH and SUNIL are logged out
+  assert.equal(loggedOutMap['2026-11-29']?.length, 2);
+
+  // Symmetric date 2026-01-12 must NEVER leak into 2026-12-01
+  assert.equal(loggedOutMap['2026-12-01'], undefined, '12 Jan shift must never collide with 01 Dec');
+});

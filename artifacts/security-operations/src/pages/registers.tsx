@@ -15,7 +15,6 @@ import {
   formatDate,
   formatDuration,
   formatTotalDays,
-  getAllDateKeys,
   indiaDateKey,
   isBlankValue,
   isYes,
@@ -398,25 +397,26 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
       const driverName = String(data.name ?? data.driver_name ?? data.driver ?? '').trim();
       if (!driverName) continue;
 
-      const keys = new Set<string>();
-      if (data.date_of_in_time) getAllDateKeys(data.date_of_in_time).forEach((k) => keys.add(k));
-      if (data.date) getAllDateKeys(data.date).forEach((k) => keys.add(k));
       const recordDate = (rec as unknown as { recordDate?: unknown }).recordDate;
-      if (recordDate) getAllDateKeys(recordDate).forEach((k) => keys.add(k));
-      if (rec.createdAt) getAllDateKeys(rec.createdAt).forEach((k) => keys.add(k));
+      // Use ONLY the canonical date of the attendance record (date_of_in_time or date),
+      // falling back to recordDate/createdAt only if neither attendance date field is set.
+      // Never index a backdated entry under rec.createdAt when it already has a real attendance date.
+      const canonicalDate =
+        toInputDate(data.date_of_in_time) ||
+        toInputDate(data.date) ||
+        toInputDate(recordDate) ||
+        toInputDate(rec.createdAt);
 
-      if (keys.size === 0) continue;
+      if (!canonicalDate || !/^\d{4}-\d{2}-\d{2}$/.test(canonicalDate)) continue;
 
       const outTime = String(data.out_time ?? '').trim();
       const isLoggedOut = Boolean(outTime && outTime !== '—');
 
-      for (const k of keys) {
-        addAll(k, driverName);
-        if (isLoggedOut) {
-          addLoggedOut(k, driverName, outTime);
-        } else {
-          addActive(k, driverName);
-        }
+      addAll(canonicalDate, driverName);
+      if (isLoggedOut) {
+        addLoggedOut(canonicalDate, driverName, outTime);
+      } else {
+        addActive(canonicalDate, driverName);
       }
     }
 
@@ -2084,50 +2084,42 @@ function RecordDialog({
   const selectedDateRaw = String(values.date ?? todayDate).trim();
   const selectedDateIso = toInputDate(selectedDateRaw);
   const selectedDateDmy = formatDate(selectedDateRaw);
-  const dateKeys = useMemo(() => {
-    const s = new Set<string>();
-    getAllDateKeys(selectedDateRaw).forEach((k) => s.add(k));
-    if (selectedDateIso) getAllDateKeys(selectedDateIso).forEach((k) => s.add(k));
-    if (selectedDateDmy && selectedDateDmy !== '—') getAllDateKeys(selectedDateDmy).forEach((k) => s.add(k));
-    return Array.from(s);
-  }, [selectedDateRaw, selectedDateIso, selectedDateDmy]);
+  const selectedDateKey = useMemo(() => {
+    if (selectedDateIso && /^\d{4}-\d{2}-\d{2}$/.test(selectedDateIso)) return selectedDateIso;
+    const fallback = toInputDate(todayDate);
+    return fallback;
+  }, [selectedDateIso, todayDate]);
 
   // All drivers who attended on this date (active or logged out)
   const allAttendingDrivers = useMemo(() => {
-    if (!isVehicleRegister) return null;
-    const set = new Set<string>();
-    dateKeys.forEach((k) => {
-      (allAttendanceDriversByDate?.[k] ?? []).forEach((d) => set.add(d));
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [isVehicleRegister, allAttendanceDriversByDate, dateKeys]);
+    if (!isVehicleRegister || !selectedDateKey) return null;
+    const list = allAttendanceDriversByDate?.[selectedDateKey] ?? [];
+    return Array.from(new Set(list)).sort((a, b) => a.localeCompare(b));
+  }, [isVehicleRegister, allAttendanceDriversByDate, selectedDateKey]);
 
-  // Drivers who are punched in and NOT logged out yet
+  // Drivers who are punched in and NOT logged out yet on this exact date
   const activeAttendingDrivers = useMemo(() => {
-    if (!isVehicleRegister) return null;
-    const set = new Set<string>();
-    dateKeys.forEach((k) => {
-      (activeAttendanceDriversByDate?.[k] ?? []).forEach((d) => set.add(d));
-    });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [isVehicleRegister, activeAttendanceDriversByDate, dateKeys]);
+    if (!isVehicleRegister || !selectedDateKey) return null;
+    const list = activeAttendanceDriversByDate?.[selectedDateKey] ?? [];
+    return Array.from(new Set(list)).sort((a, b) => a.localeCompare(b));
+  }, [isVehicleRegister, activeAttendanceDriversByDate, selectedDateKey]);
 
-  // Drivers who have already logged out / ended shift on this date
+  // Drivers who have already logged out / ended shift on this date (and do NOT have an active on-duty session)
   const loggedOutDrivers = useMemo(() => {
-    if (!isVehicleRegister) return [];
+    if (!isVehicleRegister || !selectedDateKey) return [];
+    const activeSet = new Set((activeAttendingDrivers ?? []).map((d) => d.toLowerCase()));
     const map = new Map<string, string>();
-    dateKeys.forEach((k) => {
-      (loggedOutDriversByDate?.[k] ?? []).forEach(({ driverName, outTime }) => {
-        if (!map.has(driverName.toLowerCase())) {
-          map.set(driverName.toLowerCase(), outTime);
-        }
-      });
+    (loggedOutDriversByDate?.[selectedDateKey] ?? []).forEach(({ driverName, outTime }) => {
+      const lower = driverName.toLowerCase();
+      if (!activeSet.has(lower) && !map.has(lower)) {
+        map.set(lower, outTime);
+      }
     });
     return Array.from(map.entries()).map(([k, outTime]) => {
       const original = allAttendingDrivers?.find((d) => d.toLowerCase() === k) || k.toUpperCase();
       return { driverName: original, outTime };
     });
-  }, [isVehicleRegister, loggedOutDriversByDate, dateKeys, allAttendingDrivers]);
+  }, [isVehicleRegister, loggedOutDriversByDate, selectedDateKey, allAttendingDrivers, activeAttendingDrivers]);
 
   // Drivers attending on this date who are currently out on a trip / out of station and haven't returned to the office
   const busyDriversOnDate = useMemo(() => {
@@ -2354,9 +2346,8 @@ function RecordDialog({
       const attendanceRec = (driverAttendanceRecords ?? []).find((rec) => {
         const recDriver = String(rec.data.name ?? rec.data.driver_name ?? '').trim().toLowerCase();
         if (recDriver !== driverName) return false;
-        const inDate = rec.data.date_of_in_time ?? rec.data.date ?? rec.createdAt;
-        const recKeys = getAllDateKeys(inDate);
-        return dateKeys.some((k) => recKeys.includes(k));
+        const inDate = toInputDate(rec.data.date_of_in_time ?? rec.data.date ?? (rec as any).recordDate ?? rec.createdAt);
+        return Boolean(inDate && inDate === selectedDateKey);
       });
       if (attendanceRec && isBlankValue(attendanceRec.data.out_time)) {
         const outTime = String(data.in_time || currentIndiaTime()).trim();

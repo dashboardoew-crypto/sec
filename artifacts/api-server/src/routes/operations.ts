@@ -478,8 +478,11 @@ const calendarDate = (value: string | Date | null | undefined): string | null =>
 };
 
 const hrRegisterSlugs = ["driver-attendance", "daily-attendance", "chowk-labour"] as const;
-const dateForRecord = (row: typeof registerRecordsTable.$inferSelect) =>
-  typeof row.data.date === "string" ? calendarDate(row.data.date) : calendarDate(row.recordDate);
+const dateForRecord = (row: typeof registerRecordsTable.$inferSelect) => {
+  const dataDate = typeof row.data.date === "string" && row.data.date.trim() ? row.data.date : undefined;
+  const inTimeDate = typeof row.data.date_of_in_time === "string" && row.data.date_of_in_time.trim() ? row.data.date_of_in_time : undefined;
+  return calendarDate(dataDate ?? inTimeDate ?? row.recordDate);
+};
 const parseRegisterRecordsQuery = (query: Request["query"]) => {
   const parseDateQuery = (value: unknown) => {
     if (value === undefined) return undefined;
@@ -1579,7 +1582,7 @@ router.post("/registers/:slug/records", async (req: Request, res: Response) => {
     return res.status(400).json({ error: errorMsg });
   }
   const createdAt = new Date();
-  const recordDate = createdAt.toISOString();
+  const recordDate = selectedDate || dateInIndia(createdAt);
   const data = applyDerivedValues(
     definition,
     inputDataForRole(req, definition, { ...body.data, date: selectedDate }),
@@ -1618,16 +1621,14 @@ router.post("/registers/:slug/records", async (req: Request, res: Response) => {
               sql`LOWER(COALESCE(data->>'name', data->>'driver_name', '')) = ${driverName}`
             )
           );
-        for (const attRow of attendanceRows) {
-          const attDate = dateForRecord(attRow);
-          if (attDate === selectedDate) {
-            const outTime = String(attRow.data.out_time ?? "").trim();
-            if (outTime) {
-              return res.status(400).json({
-                error: `Driver ${String(data.driver_name)} has already logged out / ended shift for today (Out Time: ${outTime}). Dispatch requires an active on-duty driver.`
-              });
-            }
-          }
+        const matchingRows = attendanceRows.filter((attRow) => dateForRecord(attRow) === selectedDate);
+        const hasActiveShift = matchingRows.some((attRow) => !String(attRow.data.out_time ?? "").trim());
+        const loggedOutRow = matchingRows.find((attRow) => String(attRow.data.out_time ?? "").trim());
+        if (!hasActiveShift && loggedOutRow) {
+          const outTime = String(loggedOutRow.data.out_time ?? "").trim();
+          return res.status(400).json({
+            error: `Driver ${String(data.driver_name)} has already logged out / ended shift for today (Out Time: ${outTime}). Dispatch requires an active on-duty driver.`
+          });
         }
       }
     }
@@ -1849,16 +1850,14 @@ router.patch("/registers/:slug/records/:id", async (req: Request, res: Response)
               sql`LOWER(COALESCE(data->>'name', data->>'driver_name', '')) = ${driverName}`
             )
           );
-        for (const attRow of attendanceRows) {
-          const attDate = dateForRecord(attRow);
-          if (attDate === selectedDate) {
-            const outTime = String(attRow.data.out_time ?? "").trim();
-            if (outTime) {
-              return res.status(400).json({
-                error: `Driver ${String(data.driver_name)} has already logged out / ended shift for today (Out Time: ${outTime}). Assign an active on-duty driver.`
-              });
-            }
-          }
+        const matchingRows = attendanceRows.filter((attRow) => dateForRecord(attRow) === selectedDate);
+        const hasActiveShift = matchingRows.some((attRow) => !String(attRow.data.out_time ?? "").trim());
+        const loggedOutRow = matchingRows.find((attRow) => String(attRow.data.out_time ?? "").trim());
+        if (!hasActiveShift && loggedOutRow) {
+          const outTime = String(loggedOutRow.data.out_time ?? "").trim();
+          return res.status(400).json({
+            error: `Driver ${String(data.driver_name)} has already logged out / ended shift for today (Out Time: ${outTime}). Assign an active on-duty driver.`
+          });
         }
       }
     }

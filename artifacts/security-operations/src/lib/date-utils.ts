@@ -288,19 +288,6 @@ export const getAllDateKeys = (value: unknown): string[] => {
     keys.add(`${dStr}/${mStr}/${y2Str}`);
     keys.add(`${day}-${month}-${y2Str}`);
     keys.add(`${day}/${month}/${y2Str}`);
-
-    // If day and month are both <= 12, also index the alternate day/month order
-    // to safeguard against browser / OS locale variations (e.g. en-US mm/dd/yyyy vs en-IN dd/mm/yyyy)
-    if (day <= 12 && month <= 12 && day !== month) {
-      const altM = dStr;
-      const altD = mStr;
-      keys.add(`${yStr}-${altM}-${altD}`);
-      keys.add(`${yStr}/${altM}/${altD}`);
-      keys.add(`${altD}-${altM}-${yStr}`);
-      keys.add(`${altD}/${altM}/${yStr}`);
-      keys.add(`${altD}-${altM}-${y2Str}`);
-      keys.add(`${altD}/${altM}/${y2Str}`);
-    }
   }
   return Array.from(keys);
 };
