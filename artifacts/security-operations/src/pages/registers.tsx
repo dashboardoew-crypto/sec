@@ -863,6 +863,13 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
                       >
                         {visibleFields.map((field) => {
                           let cellValue = record.data[field.key];
+                          if (
+                            ['daily-attendance', 'chowk-labour'].includes(definition.slug) &&
+                            ['total_hours', 'total_days', 'overtime'].includes(field.key) &&
+                            trainingDurationMinutes(record.data) === undefined
+                          ) {
+                            cellValue = '';
+                          }
                           if (isVehicleRegister && field.key === 'station') {
                             const station = String(record.data.station ?? '').trim();
                             const place = String(record.data.station_name ?? record.data.location ?? '').trim();
@@ -1999,7 +2006,11 @@ function RecordDialog({
       if (totalMinutes !== undefined) {
         calculated.total_hours = formatClockDuration(totalMinutes);
         calculated.total_days = formatTotalDays(totalMinutes);
-        calculated.overtime = formatClockDuration(overtimeMinutesFor(totalMinutes));
+        calculated.overtime = formatClockDuration(overtimeMinutesFor(totalMinutes, true));
+      } else {
+        calculated.total_hours = '';
+        calculated.total_days = '';
+        calculated.overtime = '';
       }
     }
 

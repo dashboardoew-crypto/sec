@@ -102,8 +102,14 @@ const calculateServiceDuration = (
 
 const minutesFromTime = (value: unknown, _period?: "morning" | "evening") => {
   if (typeof value !== "string") return undefined;
-  const [hours, minutes] = value.split(":").map(Number);
-  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return undefined;
+  const trimmed = value.trim();
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return undefined;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes) || hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+    return undefined;
+  }
   return hours * 60 + minutes;
 };
 
@@ -242,6 +248,10 @@ export const applyDerivedValues = (register: RegisterDefinition, input: Record<s
       setIfKnown("total_hours", formatClockDuration(totalMinutes));
       setIfKnown("total_days", formatTotalDays(totalMinutes));
       setIfKnown("overtime", formatClockDuration(overtimeMinutesFor(totalMinutes, true)));
+    } else {
+      delete data.total_hours;
+      delete data.total_days;
+      delete data.overtime;
     }
   }
 

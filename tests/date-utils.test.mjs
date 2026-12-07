@@ -51,8 +51,13 @@ const toInputDate = (value) => {
 
 const timeToMinutes = (val) => {
   if (typeof val !== 'string') return undefined;
-  const [h, m] = val.split(':').map(Number);
-  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : undefined;
+  const trimmed = val.trim();
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return undefined;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return undefined;
+  return h * 60 + m;
 };
 
 const formatDuration = (minutes) => {
@@ -115,4 +120,78 @@ test('overtimeMinutesFor computes overtime accurately against shift thresholds',
   assert.strictEqual(overtimeMinutesFor(360), 60);  // 6 hours (1 hour above half-day)
   assert.strictEqual(overtimeMinutesFor(480), 0);   // exactly 8 hours standard shift
   assert.strictEqual(overtimeMinutesFor(540), 60);  // 9 hours (1 hour overtime)
+});
+
+test('timeToMinutes rejects malformed strings like "12:" or ":"', () => {
+  assert.strictEqual(timeToMinutes(':'), undefined);
+  assert.strictEqual(timeToMinutes('12:'), undefined);
+  assert.strictEqual(timeToMinutes(':30'), undefined);
+  assert.strictEqual(timeToMinutes('25:00'), undefined);
+  assert.strictEqual(timeToMinutes(''), undefined);
+});
+
+test('Training register clears stale total_hours, total_days, and overtime when punch times are cleared', () => {
+  const trainingDurationMinutes = (data) => {
+    const morningIn = timeToMinutes(data.morning_in);
+    const morningOut = timeToMinutes(data.morning_out);
+    const eveningIn = timeToMinutes(data.evening_in);
+    const eveningOut = timeToMinutes(data.evening_out);
+    const difference = (from, to) => (to - from + 1440) % 1440;
+
+    if (morningIn !== undefined && morningOut !== undefined && eveningIn !== undefined && eveningOut !== undefined) {
+      return difference(morningIn, morningOut) + difference(eveningIn, eveningOut);
+    }
+    if (morningIn !== undefined && eveningOut !== undefined && morningOut === undefined && eveningIn === undefined) {
+      return Math.max(difference(morningIn, eveningOut) - 60, 0);
+    }
+    if (eveningIn !== undefined && morningOut !== undefined && morningIn === undefined && eveningOut === undefined) {
+      return Math.max(difference(eveningIn, morningOut) - 60, 0);
+    }
+    const durations = [
+      morningIn !== undefined && morningOut !== undefined ? difference(morningIn, morningOut) : undefined,
+      eveningIn !== undefined && eveningOut !== undefined ? difference(eveningIn, eveningOut) : undefined,
+    ].filter((v) => v !== undefined);
+    return durations.length ? durations.reduce((a, b) => a + b, 0) : undefined;
+  };
+
+  const applyTrainingDerivedValues = (input) => {
+    const data = { ...input };
+    const totalMinutes = trainingDurationMinutes(data);
+    if (totalMinutes !== undefined) {
+      data.total_hours = `${String(Math.floor(totalMinutes / 60)).padStart(2, '0')}:${String(totalMinutes % 60).padStart(2, '0')}`;
+      data.total_days = totalMinutes < 300 ? '0' : totalMinutes < 480 ? '0.5' : '1';
+      data.overtime = `${String(Math.floor(overtimeMinutesFor(totalMinutes) / 60)).padStart(2, '0')}:${String(overtimeMinutesFor(totalMinutes) % 60).padStart(2, '0')}`;
+    } else {
+      delete data.total_hours;
+      delete data.total_days;
+      delete data.overtime;
+    }
+    return data;
+  };
+
+  // Row with all punch times cleared must NOT keep stale 06:30 / 0.5 / 01:30
+  const clearedRow = applyTrainingDerivedValues({
+    date: '2026-12-03',
+    labour_name: 'Ram Nath Giri',
+    shift: 'Morning',
+    morning_in: '',
+    morning_out: '',
+    evening_in: '',
+    evening_out: '',
+    total_hours: '06:30',
+    total_days: '0.5',
+    overtime: '01:30',
+  });
+  assert.strictEqual(clearedRow.total_hours, undefined);
+  assert.strictEqual(clearedRow.total_days, undefined);
+  assert.strictEqual(clearedRow.overtime, undefined);
+
+  // Row with valid times calculates 06:30, 0.5 days, 01:30 overtime properly
+  const validRow = applyTrainingDerivedValues({
+    morning_in: '08:00',
+    morning_out: '14:30',
+  });
+  assert.strictEqual(validRow.total_hours, '06:30');
+  assert.strictEqual(validRow.total_days, '0.5');
+  assert.strictEqual(validRow.overtime, '01:30');
 });

@@ -115,8 +115,13 @@ export const entryDateBounds = (role?: string) => {
  */
 export const timeToMinutes = (val: unknown): number | undefined => {
   if (typeof val !== 'string') return undefined;
-  const [h, m] = val.split(':').map(Number);
-  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : undefined;
+  const trimmed = val.trim();
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return undefined;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return undefined;
+  return h * 60 + m;
 };
 
 /**
@@ -158,12 +163,16 @@ export const formatTotalDays = (minutes: number): string => {
 /**
  * Calculate overtime minutes beyond standard shift thresholds
  */
-export const overtimeMinutesFor = (minutes: number): number => {
-  return minutes < 300
+export const overtimeMinutesFor = (minutes: number, roundToHalfHour = false): number => {
+  const overtimeMinutes = minutes < 300
     ? Math.max(minutes, 0)
     : minutes < 480
       ? minutes - 300
       : Math.max(minutes - 480, 0);
+
+  return roundToHalfHour
+    ? Math.floor(Math.max(overtimeMinutes, 0) / 30) * 30
+    : overtimeMinutes;
 };
 
 /**
