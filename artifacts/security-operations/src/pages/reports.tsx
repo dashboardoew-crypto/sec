@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ArrowLeft, BarChart3, CalendarRange, Car, Download, FileText, Home, RefreshCw, Search, Sun, Users, Wrench } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, BarChart3, Briefcase, CalendarRange, Car, Download, FileText, Home, RefreshCw, Search, Sun, Users, Wrench } from 'lucide-react';
 import { Link } from 'wouter';
 import { PageIntro } from '@/components/ops-ui';
 import { ModuleNavBar } from '@/components/module-nav-bar';
@@ -9,6 +9,7 @@ import { BreakdownReportView } from '@/components/breakdown-report-view';
 import { CarBreakdownReportModule } from '@/components/car-breakdown-report-module';
 import { DriverComprehensiveReportView } from '@/components/driver-comprehensive-report';
 import { KothiReportModule } from '@/components/kothi-report-module';
+import { LabourTrainingReportModule } from '@/components/labour-training-report-module';
 import { downloadCsv } from '@/lib/date-utils';
 import {
   displayDate,
@@ -46,7 +47,7 @@ const amount = (value: number) => `₹${value.toFixed(2)}`;
 const reportLabel = (source: string) => reportOptions.find((option) => option.source === source)?.label ?? source;
 
 export default function ReportsPage() {
-  const [reportVersion, setReportVersion] = useState<'driver-360' | 'kothi' | 'v4' | 'v3' | 'v2' | 'v1' | 'breakdowns'>('driver-360');
+  const [reportVersion, setReportVersion] = useState<'driver-360' | 'labour-training' | 'kothi' | 'v4' | 'v3' | 'v2' | 'v1' | 'breakdowns'>('driver-360');
   const [source, setSource] = useState<ReportSource>('driver-attendance');
   const [from, setFrom] = useState(monthStart);
   const [to, setTo] = useState(today);
@@ -236,6 +237,27 @@ export default function ReportsPage() {
           </button>
 
           <button
+            onClick={() => setReportVersion('labour-training')}
+            className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+              reportVersion === 'labour-training'
+                ? 'bg-violet-600 text-white shadow-md dark:bg-violet-500'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            }`}
+            data-testid="button-report-labour-training"
+          >
+            <Briefcase size={16} /> 👷 Chowk Labour &amp; Training Report
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${
+                reportVersion === 'labour-training'
+                  ? 'bg-white/25 text-white'
+                  : 'bg-violet-500/15 text-violet-700 dark:text-violet-300'
+              }`}
+            >
+              Pre-Analysis
+            </span>
+          </button>
+
+          <button
             onClick={() => setReportVersion('v4')}
             className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
               reportVersion === 'v4'
@@ -332,7 +354,9 @@ export default function ReportsPage() {
         <div className="hidden px-2 font-mono text-[11px] text-muted-foreground lg:block">
           {reportVersion === 'driver-360'
             ? 'Complete Driver Summary (All Drivers & Individual): 0-Trip Idle Days, 1-Trip, 2-Trip, Multi-Trip & Full Manifest'
-            : reportVersion === 'kothi'
+            : reportVersion === 'labour-training'
+              ? 'Chowk Labour & Training Register: Date/Month Search, Person-Wise Total Days & Time, Area/Supervisor & Pre-Analysis Audit'
+              : reportVersion === 'kothi'
               ? 'Kothi Household Staff Attendance, Day Counts, Shift Logs (Morning & Evening) & Total Hours'
               : reportVersion === 'v4'
                 ? 'Car Breakdown Service Logs, Monthly Downtime & Vehicle Reliability Analytics'
@@ -348,6 +372,8 @@ export default function ReportsPage() {
 
       {reportVersion === 'driver-360' ? (
         <DriverComprehensiveReportView />
+      ) : reportVersion === 'labour-training' ? (
+        <LabourTrainingReportModule />
       ) : reportVersion === 'kothi' ? (
         <KothiReportModule />
       ) : reportVersion === 'v4' ? (

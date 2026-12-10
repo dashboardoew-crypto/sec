@@ -207,7 +207,7 @@ export const calculateServiceDuration = (
   const inDate = String(endDateVal ?? '').trim() || outDate;
   if (!outDate) return undefined;
 
-  const parseToUtc = (dStr: string, tStr: string): number | undefined => {
+  const parseToUtc = (dStr: string, tStr: string): number | undefined => { 
     let y = 0, m = 0, d = 0;
     const isoMatch = dStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
     const dmyMatch = dStr.match(/^(\d{2})-(\d{2})-(\d{4})/);
