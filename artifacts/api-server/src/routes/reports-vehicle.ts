@@ -43,6 +43,28 @@ const normalizeName = (raw: unknown): string => {
     .join(" ");
 };
 
+const classifyTripStationType = (
+  rawStationChoice: unknown,
+  registerSlug: string
+): {
+  type: "unit-2" | "local" | "out-station";
+  typeLabel: "Unit 2" | "Local" | "Out of Station";
+} => {
+  const rawChoice = String(rawStationChoice ?? "").trim().toLowerCase();
+  if (rawChoice === "unit 2" || rawChoice === "unit-2" || rawChoice === "unit2") {
+    return { type: "unit-2", typeLabel: "Unit 2" };
+  }
+  if (
+    rawChoice === "out of station" ||
+    rawChoice === "out-station" ||
+    rawChoice === "outstation" ||
+    (!rawChoice && registerSlug === "outgoing-vehicles")
+  ) {
+    return { type: "out-station", typeLabel: "Out of Station" };
+  }
+  return { type: "local", typeLabel: "Local" };
+};
+
 export type TripDetail = {
   id: string;
   registerSlug: "outgoing-vehicles" | "outgoing-vehicle-log";
@@ -125,11 +147,14 @@ export type DriverMonthlyHoursSummary = {
   totalMinutes: number;
   totalHoursFormatted: string;
   totalHoursDecimal: number;
+  unit2Minutes: number;
+  unit2HoursFormatted: string;
   localMinutes: number;
   localHoursFormatted: string;
   outStationMinutes: number;
   outStationHoursFormatted: string;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalKm: number;
@@ -143,6 +168,7 @@ export type CarMonthlySummary = {
   carName: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;
@@ -157,6 +183,7 @@ export type CarConsolidatedSummary = {
   carName: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;
@@ -169,6 +196,7 @@ export type CarConsolidatedSummary = {
     monthLabel: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -181,6 +209,7 @@ export type LocationConsolidatedSummary = {
   location: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;
@@ -193,6 +222,7 @@ export type LocationConsolidatedSummary = {
     monthLabel: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -207,6 +237,7 @@ export type LocationMonthlySummary = {
   location: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;
@@ -258,20 +289,10 @@ export const getVehicleAnalytics = async (filters: {
 
   for (const row of rows) {
     const data = (row.data ?? {}) as Record<string, unknown>;
-    const rawChoice = String(data.station ?? data.station_choice ?? "").trim().toLowerCase();
-    let type: "unit-2" | "local" | "out-station" = "local";
-    let typeLabel: "Unit 2" | "Local" | "Out of Station" = "Local";
-
-    if (rawChoice === "unit 2" || rawChoice === "unit-2" || rawChoice === "unit2") {
-      type = "unit-2";
-      typeLabel = "Unit 2";
-    } else if (rawChoice === "out of station" || rawChoice === "out-station" || (!rawChoice && row.registerSlug === "outgoing-vehicles")) {
-      type = "out-station";
-      typeLabel = "Out of Station";
-    } else {
-      type = "local";
-      typeLabel = "Local";
-    }
+    const { type, typeLabel } = classifyTripStationType(
+      data.station ?? data.station_choice,
+      row.registerSlug
+    );
 
     const rawDriver = String(data.driver_name ?? data.driver ?? "").trim();
     const driverName = rawDriver ? rawDriver.toUpperCase() : "UNKNOWN";
@@ -540,7 +561,12 @@ export const getVehicleAnalytics = async (filters: {
       station: item.station,
       driverName: item.driverName,
       type: item.type,
-      typeLabel: item.type === "local" ? "Local" : "Out of Station",
+      typeLabel:
+        item.type === "unit-2"
+          ? "Unit 2"
+          : item.type === "local"
+            ? "Local"
+            : "Out of Station",
       tripCount: item.tripCount,
       totalKm: Math.round(item.totalKm * 10) / 10,
       avgKmPerTrip: item.tripCount > 0 ? Math.round((item.totalKm / item.tripCount) * 10) / 10 : 0,
@@ -555,9 +581,11 @@ export const getVehicleAnalytics = async (filters: {
     monthLabel: string;
     driverName: string;
     totalMinutes: number;
+    unit2Minutes: number;
     localMinutes: number;
     outStationMinutes: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalKm: number;
@@ -570,9 +598,11 @@ export const getVehicleAnalytics = async (filters: {
       monthLabel: t.monthLabel,
       driverName: t.driverName,
       totalMinutes: 0,
+      unit2Minutes: 0,
       localMinutes: 0,
       outStationMinutes: 0,
       totalTrips: 0,
+      unit2Trips: 0,
       localTrips: 0,
       outStationTrips: 0,
       totalKm: 0,
@@ -580,7 +610,10 @@ export const getVehicleAnalytics = async (filters: {
     existing.totalTrips += 1;
     existing.totalKm += t.kmRun;
     existing.totalMinutes += t.durationMinutes;
-    if (t.type === "local") {
+    if (t.type === "unit-2") {
+      existing.unit2Trips += 1;
+      existing.unit2Minutes += t.durationMinutes;
+    } else if (t.type === "local") {
       existing.localTrips += 1;
       existing.localMinutes += t.durationMinutes;
     } else {
@@ -600,11 +633,14 @@ export const getVehicleAnalytics = async (filters: {
         totalMinutes: item.totalMinutes,
         totalHoursFormatted: formatDuration(item.totalMinutes),
         totalHoursDecimal: Math.round((item.totalMinutes / 60) * 100) / 100,
+        unit2Minutes: item.unit2Minutes,
+        unit2HoursFormatted: formatDuration(item.unit2Minutes),
         localMinutes: item.localMinutes,
         localHoursFormatted: formatDuration(item.localMinutes),
         outStationMinutes: item.outStationMinutes,
         outStationHoursFormatted: formatDuration(item.outStationMinutes),
         totalTrips: item.totalTrips,
+        unit2Trips: item.unit2Trips,
         localTrips: item.localTrips,
         outStationTrips: item.outStationTrips,
         totalKm: Math.round(item.totalKm * 10) / 10,
@@ -620,6 +656,7 @@ export const getVehicleAnalytics = async (filters: {
     carName: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -635,6 +672,7 @@ export const getVehicleAnalytics = async (filters: {
       carName: t.carName,
       totalKm: 0,
       totalTrips: 0,
+      unit2Trips: 0,
       localTrips: 0,
       outStationTrips: 0,
       totalMinutes: 0,
@@ -644,7 +682,9 @@ export const getVehicleAnalytics = async (filters: {
     existing.totalTrips += 1;
     existing.totalKm += t.kmRun;
     existing.totalMinutes += t.durationMinutes;
-    if (t.type === "local") {
+    if (t.type === "unit-2") {
+      existing.unit2Trips += 1;
+    } else if (t.type === "local") {
       existing.localTrips += 1;
     } else {
       existing.outStationTrips += 1;
@@ -661,6 +701,7 @@ export const getVehicleAnalytics = async (filters: {
       carName: item.carName,
       totalKm: Math.round(item.totalKm * 10) / 10,
       totalTrips: item.totalTrips,
+      unit2Trips: item.unit2Trips,
       localTrips: item.localTrips,
       outStationTrips: item.outStationTrips,
       totalMinutes: item.totalMinutes,
@@ -676,6 +717,7 @@ export const getVehicleAnalytics = async (filters: {
     carName: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -684,6 +726,7 @@ export const getVehicleAnalytics = async (filters: {
       monthLabel: string;
       totalKm: number;
       totalTrips: number;
+      unit2Trips: number;
       localTrips: number;
       outStationTrips: number;
       totalMinutes: number;
@@ -695,6 +738,7 @@ export const getVehicleAnalytics = async (filters: {
       carName: t.carName,
       totalKm: 0,
       totalTrips: 0,
+      unit2Trips: 0,
       localTrips: 0,
       outStationTrips: 0,
       totalMinutes: 0,
@@ -703,7 +747,9 @@ export const getVehicleAnalytics = async (filters: {
     existing.totalTrips += 1;
     existing.totalKm += t.kmRun;
     existing.totalMinutes += t.durationMinutes;
-    if (t.type === "local") {
+    if (t.type === "unit-2") {
+      existing.unit2Trips += 1;
+    } else if (t.type === "local") {
       existing.localTrips += 1;
     } else {
       existing.outStationTrips += 1;
@@ -714,6 +760,7 @@ export const getVehicleAnalytics = async (filters: {
       monthLabel: t.monthLabel,
       totalKm: 0,
       totalTrips: 0,
+      unit2Trips: 0,
       localTrips: 0,
       outStationTrips: 0,
       totalMinutes: 0,
@@ -721,7 +768,9 @@ export const getVehicleAnalytics = async (filters: {
     monthItem.totalTrips += 1;
     monthItem.totalKm += t.kmRun;
     monthItem.totalMinutes += t.durationMinutes;
-    if (t.type === "local") {
+    if (t.type === "unit-2") {
+      monthItem.unit2Trips += 1;
+    } else if (t.type === "local") {
       monthItem.localTrips += 1;
     } else {
       monthItem.outStationTrips += 1;
@@ -739,6 +788,7 @@ export const getVehicleAnalytics = async (filters: {
           monthLabel: m.monthLabel,
           totalKm: Math.round(m.totalKm * 10) / 10,
           totalTrips: m.totalTrips,
+          unit2Trips: m.unit2Trips,
           localTrips: m.localTrips,
           outStationTrips: m.outStationTrips,
           totalMinutes: m.totalMinutes,
@@ -755,6 +805,7 @@ export const getVehicleAnalytics = async (filters: {
         carName: item.carName,
         totalKm: Math.round(item.totalKm * 10) / 10,
         totalTrips: item.totalTrips,
+        unit2Trips: item.unit2Trips,
         localTrips: item.localTrips,
         outStationTrips: item.outStationTrips,
         totalMinutes: item.totalMinutes,
@@ -774,6 +825,7 @@ export const getVehicleAnalytics = async (filters: {
     location: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -789,6 +841,7 @@ export const getVehicleAnalytics = async (filters: {
       location: t.station,
       totalKm: 0,
       totalTrips: 0,
+      unit2Trips: 0,
       localTrips: 0,
       outStationTrips: 0,
       totalMinutes: 0,
@@ -798,7 +851,9 @@ export const getVehicleAnalytics = async (filters: {
     existing.totalTrips += 1;
     existing.totalKm += t.kmRun;
     existing.totalMinutes += t.durationMinutes;
-    if (t.type === "local") {
+    if (t.type === "unit-2") {
+      existing.unit2Trips += 1;
+    } else if (t.type === "local") {
       existing.localTrips += 1;
     } else {
       existing.outStationTrips += 1;
@@ -815,6 +870,7 @@ export const getVehicleAnalytics = async (filters: {
       location: item.location,
       totalKm: Math.round(item.totalKm * 10) / 10,
       totalTrips: item.totalTrips,
+      unit2Trips: item.unit2Trips,
       localTrips: item.localTrips,
       outStationTrips: item.outStationTrips,
       totalMinutes: item.totalMinutes,
@@ -830,6 +886,7 @@ export const getVehicleAnalytics = async (filters: {
     location: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -838,6 +895,7 @@ export const getVehicleAnalytics = async (filters: {
       monthLabel: string;
       totalKm: number;
       totalTrips: number;
+      unit2Trips: number;
       localTrips: number;
       outStationTrips: number;
       totalMinutes: number;
@@ -849,6 +907,7 @@ export const getVehicleAnalytics = async (filters: {
       location: t.station,
       totalKm: 0,
       totalTrips: 0,
+      unit2Trips: 0,
       localTrips: 0,
       outStationTrips: 0,
       totalMinutes: 0,
@@ -857,7 +916,9 @@ export const getVehicleAnalytics = async (filters: {
     existing.totalTrips += 1;
     existing.totalKm += t.kmRun;
     existing.totalMinutes += t.durationMinutes;
-    if (t.type === "local") {
+    if (t.type === "unit-2") {
+      existing.unit2Trips += 1;
+    } else if (t.type === "local") {
       existing.localTrips += 1;
     } else {
       existing.outStationTrips += 1;
@@ -868,6 +929,7 @@ export const getVehicleAnalytics = async (filters: {
       monthLabel: t.monthLabel,
       totalKm: 0,
       totalTrips: 0,
+      unit2Trips: 0,
       localTrips: 0,
       outStationTrips: 0,
       totalMinutes: 0,
@@ -875,7 +937,9 @@ export const getVehicleAnalytics = async (filters: {
     monthItem.totalTrips += 1;
     monthItem.totalKm += t.kmRun;
     monthItem.totalMinutes += t.durationMinutes;
-    if (t.type === "local") {
+    if (t.type === "unit-2") {
+      monthItem.unit2Trips += 1;
+    } else if (t.type === "local") {
       monthItem.localTrips += 1;
     } else {
       monthItem.outStationTrips += 1;
@@ -893,6 +957,7 @@ export const getVehicleAnalytics = async (filters: {
           monthLabel: m.monthLabel,
           totalKm: Math.round(m.totalKm * 10) / 10,
           totalTrips: m.totalTrips,
+          unit2Trips: m.unit2Trips,
           localTrips: m.localTrips,
           outStationTrips: m.outStationTrips,
           totalMinutes: m.totalMinutes,
@@ -909,6 +974,7 @@ export const getVehicleAnalytics = async (filters: {
         location: item.location,
         totalKm: Math.round(item.totalKm * 10) / 10,
         totalTrips: item.totalTrips,
+        unit2Trips: item.unit2Trips,
         localTrips: item.localTrips,
         outStationTrips: item.outStationTrips,
         totalMinutes: item.totalMinutes,
@@ -1629,15 +1695,10 @@ export const getDriverComprehensiveReport = async ({
         durationMinutes = (inM - outM + 1440) % 1440;
       }
 
-      const rawChoice = String(data.station ?? data.station_choice ?? "").trim().toLowerCase();
-      let stationType: "Unit 2" | "Local" | "Out of Station" = "Local";
-      if (rawChoice === "unit 2" || rawChoice === "unit-2") {
-        stationType = "Unit 2";
-      } else if (rawChoice === "out of station" || rawChoice === "out-station" || (!rawChoice && row.registerSlug === "outgoing-vehicles")) {
-        stationType = "Out of Station";
-      } else {
-        stationType = "Local";
-      }
+      const stationType = classifyTripStationType(
+        data.station ?? data.station_choice,
+        row.registerSlug
+      ).typeLabel;
 
       const stationName = String(data.station_name ?? data.location ?? data.destination ?? stationType).trim();
       const carName = String(data.car_name ?? data.vehicle_name ?? data.car ?? "Car").trim();

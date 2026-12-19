@@ -199,9 +199,11 @@ export function VehicleReportModule() {
     const map = new Map<string, {
       driverName: string;
       totalMinutes: number;
+      unit2Minutes: number;
       localMinutes: number;
       outStationMinutes: number;
       totalTrips: number;
+      unit2Trips: number;
       localTrips: number;
       outStationTrips: number;
       totalKm: number;
@@ -212,9 +214,11 @@ export function VehicleReportModule() {
       const existing = map.get(t.driverName) || {
         driverName: t.driverName,
         totalMinutes: 0,
+        unit2Minutes: 0,
         localMinutes: 0,
         outStationMinutes: 0,
         totalTrips: 0,
+        unit2Trips: 0,
         localTrips: 0,
         outStationTrips: 0,
         totalKm: 0,
@@ -222,7 +226,10 @@ export function VehicleReportModule() {
       existing.totalTrips += 1;
       existing.totalKm += t.kmRun;
       existing.totalMinutes += t.durationMinutes;
-      if (t.type === 'local') {
+      if (t.type === 'unit-2') {
+        existing.unit2Trips += 1;
+        existing.unit2Minutes += t.durationMinutes;
+      } else if (t.type === 'local') {
         existing.localTrips += 1;
         existing.localMinutes += t.durationMinutes;
       } else {
@@ -240,11 +247,14 @@ export function VehicleReportModule() {
           totalMinutes: item.totalMinutes,
           totalHoursFormatted: formatDuration(item.totalMinutes),
           totalHoursDecimal: Math.round((item.totalMinutes / 60) * 10) / 10,
+          unit2Minutes: item.unit2Minutes,
+          unit2HoursFormatted: formatDuration(item.unit2Minutes),
           localMinutes: item.localMinutes,
           localHoursFormatted: formatDuration(item.localMinutes),
           outStationMinutes: item.outStationMinutes,
           outStationHoursFormatted: formatDuration(item.outStationMinutes),
           totalTrips: item.totalTrips,
+          unit2Trips: item.unit2Trips,
           localTrips: item.localTrips,
           outStationTrips: item.outStationTrips,
           totalKm: Math.round(item.totalKm * 10) / 10,
@@ -261,6 +271,7 @@ export function VehicleReportModule() {
       carName: string;
       totalKm: number;
       totalTrips: number;
+      unit2Trips: number;
       localTrips: number;
       outStationTrips: number;
       totalMinutes: number;
@@ -272,6 +283,7 @@ export function VehicleReportModule() {
         carName: t.carName,
         totalKm: 0,
         totalTrips: 0,
+        unit2Trips: 0,
         localTrips: 0,
         outStationTrips: 0,
         totalMinutes: 0,
@@ -279,7 +291,9 @@ export function VehicleReportModule() {
       existing.totalTrips += 1;
       existing.totalKm += t.kmRun;
       existing.totalMinutes += t.durationMinutes;
-      if (t.type === 'local') {
+      if (t.type === 'unit-2') {
+        existing.unit2Trips += 1;
+      } else if (t.type === 'local') {
         existing.localTrips += 1;
       } else {
         existing.outStationTrips += 1;
@@ -292,6 +306,7 @@ export function VehicleReportModule() {
         carName: item.carName,
         totalKm: Math.round(item.totalKm * 10) / 10,
         totalTrips: item.totalTrips,
+        unit2Trips: item.unit2Trips,
         localTrips: item.localTrips,
         outStationTrips: item.outStationTrips,
         totalMinutes: item.totalMinutes,
@@ -308,6 +323,7 @@ export function VehicleReportModule() {
       location: string;
       totalKm: number;
       totalTrips: number;
+      unit2Trips: number;
       localTrips: number;
       outStationTrips: number;
       totalMinutes: number;
@@ -319,6 +335,7 @@ export function VehicleReportModule() {
         location: t.station,
         totalKm: 0,
         totalTrips: 0,
+        unit2Trips: 0,
         localTrips: 0,
         outStationTrips: 0,
         totalMinutes: 0,
@@ -326,7 +343,9 @@ export function VehicleReportModule() {
       existing.totalTrips += 1;
       existing.totalKm += t.kmRun;
       existing.totalMinutes += t.durationMinutes;
-      if (t.type === 'local') {
+      if (t.type === 'unit-2') {
+        existing.unit2Trips += 1;
+      } else if (t.type === 'local') {
         existing.localTrips += 1;
       } else {
         existing.outStationTrips += 1;
@@ -339,6 +358,7 @@ export function VehicleReportModule() {
         location: item.location,
         totalKm: Math.round(item.totalKm * 10) / 10,
         totalTrips: item.totalTrips,
+        unit2Trips: item.unit2Trips,
         localTrips: item.localTrips,
         outStationTrips: item.outStationTrips,
         totalMinutes: item.totalMinutes,
@@ -412,13 +432,15 @@ export function VehicleReportModule() {
 
   const exportDriverKm = () => {
     const rows = [
-      ['Driver Name', 'Total KM Run', 'Local KM Run', 'Out of Station KM Run', 'Total Trips', 'Local Trips', 'Out of Station Trips', 'Avg KM/Trip', 'Total Driving Time', 'Last Trip Date'],
+      ['Driver Name', 'Total KM Run', 'Unit 2 KM Run', 'Local KM Run', 'Out of Station KM Run', 'Total Trips', 'Unit 2 Trips', 'Local Trips', 'Out of Station Trips', 'Avg KM/Trip', 'Total Driving Time', 'Last Trip Date'],
       ...filteredDriverKm.map((item) => [
         item.driverName,
         String(item.totalKm),
+        String(item.unit2Km),
         String(item.localKm),
         String(item.outStationKm),
         String(item.totalTrips),
+        String(item.unit2Trips),
         String(item.localTrips),
         String(item.outStationTrips),
         String(item.avgKmPerTrip),
@@ -472,15 +494,17 @@ export function VehicleReportModule() {
   // 1. Export Driver Hours
   const exportDriverHours = () => {
     const rows = [
-      ['Driver Name', 'Total Driving Hours', 'Total Minutes', 'Total Hours (Decimal)', 'Local Hours', 'Out of Station Hours', 'Total Trips', 'Local Trips', 'Out of Station Trips', 'Total KM Run', 'Avg Time/Trip'],
+      ['Driver Name', 'Total Driving Hours', 'Total Minutes', 'Total Hours (Decimal)', 'Unit 2 Hours', 'Local Hours', 'Out of Station Hours', 'Total Trips', 'Unit 2 Trips', 'Local Trips', 'Out of Station Trips', 'Total KM Run', 'Avg Time/Trip'],
       ...filteredDriverHours.map((item) => [
         item.driverName,
         item.totalHoursFormatted,
         String(item.totalMinutes),
         String(item.totalHoursDecimal),
+        item.unit2HoursFormatted,
         item.localHoursFormatted,
         item.outStationHoursFormatted,
         String(item.totalTrips),
+        String(item.unit2Trips),
         String(item.localTrips),
         String(item.outStationTrips),
         String(item.totalKm),
@@ -493,11 +517,12 @@ export function VehicleReportModule() {
   // 2. Export Car-Wise Report
   const exportCarReport = () => {
     const rows = [
-      ['Car / Vehicle', 'Total KM Run', 'Total Trips', 'Local Trips', 'Out of Station Trips', 'Usage Duration', 'Avg KM/Trip'],
+      ['Car / Vehicle', 'Total KM Run', 'Total Trips', 'Unit 2 Trips', 'Local Trips', 'Out of Station Trips', 'Usage Duration', 'Avg KM/Trip'],
       ...filteredCarSummary.map((item) => [
         item.carName,
         String(item.totalKm),
         String(item.totalTrips),
+        String(item.unit2Trips),
         String(item.localTrips),
         String(item.outStationTrips),
         item.totalHoursFormatted,
@@ -510,11 +535,12 @@ export function VehicleReportModule() {
   // 3. Export Location-Wise Report
   const exportLocationReport = () => {
     const rows = [
-      ['Destination / Location', 'Total KM Run', 'Total Trips', 'Local Trips', 'Out of Station Trips', 'Travel Duration', 'Avg KM/Trip'],
+      ['Destination / Location', 'Total KM Run', 'Total Trips', 'Unit 2 Trips', 'Local Trips', 'Out of Station Trips', 'Travel Duration', 'Avg KM/Trip'],
       ...filteredLocationSummary.map((item) => [
         item.location,
         String(item.totalKm),
         String(item.totalTrips),
+        String(item.unit2Trips),
         String(item.localTrips),
         String(item.outStationTrips),
         item.totalHoursFormatted,
@@ -662,7 +688,9 @@ export function VehicleReportModule() {
           <div className="mt-2 text-3xl font-extrabold text-foreground">
             {report?.totals.totalKm ?? 0} <span className="text-base font-normal text-muted-foreground">km</span>
           </div>
-          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="font-medium text-indigo-600 dark:text-indigo-400">{report?.totals.unit2Km ?? 0} km unit 2</span>
+            <span>·</span>
             <span className="font-medium text-teal-600 dark:text-teal-400">{report?.totals.localKm ?? 0} km local</span>
             <span>·</span>
             <span className="font-medium text-amber-600 dark:text-amber-400">{report?.totals.outStationKm ?? 0} km out-station</span>
@@ -682,7 +710,10 @@ export function VehicleReportModule() {
             {report?.totals.localHoursFormatted || '0m'}
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            Spent in <span className="font-medium text-foreground">{report?.totals.localTrips ?? 0} local trips</span> (Outgoing Vehicle Log)
+            Spent in <span className="font-medium text-foreground">{report?.totals.localTrips ?? 0} local trips</span>
+            {(report?.totals.unit2Trips ?? 0) > 0 && (
+              <span> (+ {report?.totals.unit2HoursFormatted} in {report?.totals.unit2Trips} Unit 2 trips)</span>
+            )}
           </div>
         </div>
 
@@ -699,7 +730,7 @@ export function VehicleReportModule() {
             {report?.totals.totalTrips ?? 0} <span className="text-base font-normal text-muted-foreground">trips</span>
           </div>
           <div className="mt-1 text-xs text-muted-foreground">
-            {report?.totals.localTrips ?? 0} Local · {report?.totals.outStationTrips ?? 0} Out of Station
+            {report?.totals.unit2Trips ?? 0} Unit 2 · {report?.totals.localTrips ?? 0} Local · {report?.totals.outStationTrips ?? 0} Out of Station
           </div>
         </div>
 
@@ -1197,9 +1228,9 @@ export function VehicleReportModule() {
             </div>
           ) : (
             <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-              <div className="overflow-x-auto">
+              <div className="max-h-[1000px] overflow-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-border bg-muted/40 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[11px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                     <tr>
                       <th className="px-4 py-3">Driver Name & Contact</th>
                       <th className="px-4 py-3">Live Presence Status</th>
@@ -1347,7 +1378,7 @@ export function VehicleReportModule() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[750px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>
@@ -1408,16 +1439,16 @@ export function VehicleReportModule() {
             </span>
             <h2 className="font-serif text-xl font-bold">2.a Report Total KM per Driver</h2>
             <p className="text-xs text-muted-foreground">
-              Total kilometers traveled by each driver across both Local and Out-of-Station registers.
+              Total kilometers traveled by each driver across Unit 2, Local, and Out-of-Station trips (Unit 2 + Local + Out-Station = Total KM).
             </p>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[32rem] overflow-auto">
-              <table className="w-full min-w-[900px] text-left text-sm">
+            <div className="max-h-[1000px] overflow-auto">
+              <table className="w-full min-w-[980px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>
-                    {['Driver Name', 'Total KM Run', 'Local KM', 'Out-Station KM', 'Total Trips', 'Avg KM / Trip', 'Total Driving Duration', 'Last Trip Date'].map((label) => (
+                    {['Driver Name', 'Total KM Run', 'Unit 2 KM', 'Local KM', 'Out-Station KM', 'Total Trips', 'Avg KM / Trip', 'Total Driving Duration', 'Last Trip Date'].map((label) => (
                       <th key={label} className="px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                         {label}
                       </th>
@@ -1437,6 +1468,10 @@ export function VehicleReportModule() {
                       </td>
                       <td className="px-4 py-3 font-mono text-base font-extrabold text-foreground">
                         {item.totalKm} <span className="text-xs font-normal text-muted-foreground">km</span>
+                      </td>
+                      <td className="px-4 py-3 font-mono font-medium text-indigo-600 dark:text-indigo-400">
+                        {item.unit2Km} km
+                        <span className="ml-1 text-[10px] text-muted-foreground">({item.unit2Trips}t)</span>
                       </td>
                       <td className="px-4 py-3 font-mono font-medium text-teal-600 dark:text-teal-400">
                         {item.localKm} km
@@ -1460,6 +1495,42 @@ export function VehicleReportModule() {
                       </td>
                     </tr>
                   ))}
+                  {filteredDriverKm.length > 0 && (
+                    <tr className="bg-muted/50 font-semibold border-t-2 border-border">
+                      <td className="px-4 py-3 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+                        Total ({filteredDriverKm.length} drivers)
+                      </td>
+                      <td className="px-4 py-3 font-mono text-base font-extrabold text-foreground">
+                        {Math.round(filteredDriverKm.reduce((sum, i) => sum + i.totalKm, 0) * 10) / 10} km
+                      </td>
+                      <td className="px-4 py-3 font-mono text-indigo-700 dark:text-indigo-300">
+                        {Math.round(filteredDriverKm.reduce((sum, i) => sum + i.unit2Km, 0) * 10) / 10} km
+                        <span className="ml-1 text-[10px] text-muted-foreground">
+                          ({filteredDriverKm.reduce((sum, i) => sum + i.unit2Trips, 0)}t)
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-teal-700 dark:text-teal-300">
+                        {Math.round(filteredDriverKm.reduce((sum, i) => sum + i.localKm, 0) * 10) / 10} km
+                        <span className="ml-1 text-[10px] text-muted-foreground">
+                          ({filteredDriverKm.reduce((sum, i) => sum + i.localTrips, 0)}t)
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-amber-700 dark:text-amber-300">
+                        {Math.round(filteredDriverKm.reduce((sum, i) => sum + i.outStationKm, 0) * 10) / 10} km
+                        <span className="ml-1 text-[10px] text-muted-foreground">
+                          ({filteredDriverKm.reduce((sum, i) => sum + i.outStationTrips, 0)}t)
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-foreground">
+                        {filteredDriverKm.reduce((sum, i) => sum + i.totalTrips, 0)}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-muted-foreground">—</td>
+                      <td className="px-4 py-3 font-mono text-foreground">
+                        {formatDuration(filteredDriverKm.reduce((sum, i) => sum + i.totalMinutes, 0))}
+                      </td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">—</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
               {!loading && !filteredDriverKm.length && (
@@ -1539,7 +1610,7 @@ export function VehicleReportModule() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[34rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[1100px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>
@@ -1649,7 +1720,7 @@ export function VehicleReportModule() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[850px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>
@@ -1673,7 +1744,11 @@ export function VehicleReportModule() {
                         {item.driverName}
                       </td>
                       <td className="px-4 py-3">
-                        {item.type === 'local' ? (
+                        {item.type === 'unit-2' ? (
+                          <span className="rounded bg-indigo-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                            Unit 2
+                          </span>
+                        ) : item.type === 'local' ? (
                           <span className="rounded bg-teal-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-teal-700 dark:text-teal-300">
                             Local
                           </span>
@@ -1726,11 +1801,11 @@ export function VehicleReportModule() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[850px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>
-                    {['Driver Name', 'Total Driving Hours', 'Local Hours', 'Out-Station Hours', 'Total Trips', 'Total KM', 'Avg Time / Trip'].map((label) => (
+                    {['Driver Name', 'Total Driving Hours', 'Unit 2 Hours', 'Local Hours', 'Out-Station Hours', 'Total Trips', 'Total KM', 'Avg Time / Trip'].map((label) => (
                       <th key={label} className="px-4 py-3 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                         {label}
                       </th>
@@ -1753,6 +1828,10 @@ export function VehicleReportModule() {
                         <span className="ml-1 text-[11px] font-normal text-muted-foreground">
                           ({item.totalHoursDecimal}h)
                         </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-xs text-indigo-600 dark:text-indigo-400">
+                        {item.unit2HoursFormatted}
+                        <span className="ml-1 text-[10px] text-muted-foreground">({item.unit2Trips}t)</span>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-teal-600 dark:text-teal-400">
                         {item.localHoursFormatted}
@@ -1804,7 +1883,7 @@ export function VehicleReportModule() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[750px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>
@@ -1832,7 +1911,7 @@ export function VehicleReportModule() {
                       <td className="px-4 py-3 font-mono text-foreground font-medium">
                         {item.totalTrips}
                         <span className="ml-1 text-[11px] text-muted-foreground">
-                          ({item.localTrips} local · {item.outStationTrips} out)
+                          ({item.unit2Trips} unit 2 · {item.localTrips} local · {item.outStationTrips} out)
                         </span>
                       </td>
                       <td className="px-4 py-3 font-mono font-medium text-teal-600 dark:text-teal-400">
@@ -1874,7 +1953,7 @@ export function VehicleReportModule() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[750px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>
@@ -1902,7 +1981,7 @@ export function VehicleReportModule() {
                       <td className="px-4 py-3 font-mono text-foreground font-medium">
                         {item.totalTrips} trips
                         <span className="ml-1 text-[11px] text-muted-foreground">
-                          ({item.localTrips} local · {item.outStationTrips} out)
+                          ({item.unit2Trips} unit 2 · {item.localTrips} local · {item.outStationTrips} out)
                         </span>
                       </td>
                       <td className="px-4 py-3 font-mono font-medium text-teal-600 dark:text-teal-400">
@@ -1944,7 +2023,7 @@ export function VehicleReportModule() {
           </div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[32rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[750px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>

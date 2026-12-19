@@ -700,9 +700,9 @@ export function DriverComprehensiveReportView() {
             </span>
           </div>
 
-          <div className="overflow-x-auto rounded-xl border border-border bg-card shadow-sm">
+          <div className="max-h-[1000px] overflow-auto rounded-xl border border-border bg-card shadow-sm">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/50 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[11px] font-bold uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                 <tr>
                   <th className="px-3.5 py-3">Driver Name</th>
                   <th className="px-3 py-3 text-center">Duty Days (Present)</th>
@@ -1185,9 +1185,9 @@ export function DriverComprehensiveReportView() {
               <h4 className="font-bold text-sm mb-2">
                 Daily History & Trip Breakdown
               </h4>
-              <div className="overflow-x-auto rounded-xl border border-border">
+              <div className="max-h-[1000px] overflow-auto rounded-xl border border-border">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/60 font-mono text-[10px] uppercase text-muted-foreground">
+                  <thead className="sticky top-0 z-10 bg-muted/95 font-mono text-[10px] uppercase text-muted-foreground backdrop-blur-sm">
                     <tr>
                       <th className="p-2.5">Date</th>
                       <th className="p-2.5">Office Attendance</th>

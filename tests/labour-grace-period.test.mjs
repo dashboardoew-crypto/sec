@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { textChangeRangeIsUnchanged } from 'typescript';
 
 // Evaluates labour employee status according to the 3-day retention rule
 function evaluateLabourStatus(record, currentTime = Date.now()) {
@@ -19,14 +20,14 @@ function evaluateLabourStatus(record, currentTime = Date.now()) {
     const diffMs = currentTime - closedAtTime;
     daysSinceClosed = Math.max(0, diffMs / (24 * 60 * 60 * 1000));
 
-    if (diffMs <= THREE_DAYS_MS) {
-      shouldShow = true;
+    if (diffMs <= THREE_DAYS_MS) { 
       canUnclose = true;
     } else {
       shouldShow = false;
-      canUnclose = false;
+      canUnclose = false; 
     }
   }
+
 
   return {
     name,

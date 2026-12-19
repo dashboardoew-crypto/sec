@@ -459,7 +459,7 @@ export default function ReportsPage() {
           </div>
 
           <section className="mb-6 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-            <div className="max-h-[26rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[900px] text-left text-sm">
                 <thead className="sticky top-0 z-10 border-b border-border bg-muted/95">
                   <tr>{(source === 'driver-attendance'
@@ -500,7 +500,7 @@ export default function ReportsPage() {
               <h2 className="font-serif text-lg font-bold">All report details</h2>
               <p className="mt-1 text-xs text-muted-foreground">Every attendance reference is shown as a separate row.</p>
             </div>
-            <div className="max-h-[38rem] overflow-auto">
+            <div className="max-h-[1000px] overflow-auto">
               {source === 'driver-attendance'
                 ? <DriverDetails details={details} loading={loading} />
                 : <AttendanceDetails details={details} loading={loading} />}

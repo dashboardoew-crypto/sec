@@ -787,9 +787,9 @@ export default function DriverBoardPage() {
                 <p className="text-xs text-slate-500 mt-1">There are no outgoing vehicle trips currently on the road.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
+              <div className="max-h-[1000px] overflow-auto rounded-2xl border border-slate-800 bg-slate-900/60 shadow-sm">
                 <table className="w-full text-left text-sm text-slate-300">
-                  <thead className="border-b border-slate-800 bg-slate-900/90 text-[11px] uppercase tracking-wider text-slate-400 font-mono">
+                  <thead className="sticky top-0 z-10 border-b border-slate-800 bg-slate-900/95 text-[11px] uppercase tracking-wider text-slate-400 font-mono backdrop-blur-sm">
                     <tr>
                       <th className="px-4 py-3">Vehicle Name</th>
                       <th className="px-4 py-3">Driver</th>

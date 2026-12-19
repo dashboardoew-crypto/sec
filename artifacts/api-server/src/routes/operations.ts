@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db, backupSettingsTable, paymentAttendanceExclusionsTable, paymentBillsTable, paymentTransactionsTable, registerRecordsTable } from "@workspace/db";
 import {
   CreateRegisterRecordBody,
@@ -1105,10 +1105,24 @@ const fetchFilteredRegisterRecords = async (
           ? ["camera-breakdown", "camera-breakdowns"]
           : [definition.slug];
 
+  const fromDate = query.from ? calendarDate(query.from) : null;
+  const toDate = query.to ? calendarDate(query.to) : null;
+  const whereClauses = [inArray(registerRecordsTable.registerSlug, slugsToQuery)];
+  if (fromDate) {
+    whereClauses.push(
+      or(isNull(registerRecordsTable.recordDate), gte(registerRecordsTable.recordDate, fromDate))!,
+    );
+  }
+  if (toDate) {
+    whereClauses.push(
+      or(isNull(registerRecordsTable.recordDate), lte(registerRecordsTable.recordDate, `${toDate}~`))!,
+    );
+  }
+
   let rows = await db
     .select()
     .from(registerRecordsTable)
-    .where(inArray(registerRecordsTable.registerSlug, slugsToQuery))
+    .where(and(...whereClauses))
     .orderBy(desc(registerRecordsTable.recordDate), desc(registerRecordsTable.createdAt), desc(registerRecordsTable.id));
 
   const search = query.search?.trim().toLowerCase();
@@ -1127,14 +1141,12 @@ const fetchFilteredRegisterRecords = async (
     );
   }
 
-  if (query.from) {
-    const fromDate = calendarDate(query.from);
-    if (fromDate) rows = rows.filter((row) => !dateForRecord(row) || dateForRecord(row)! >= fromDate);
+  if (fromDate) {
+    rows = rows.filter((row) => !dateForRecord(row) || dateForRecord(row)! >= fromDate);
   }
 
-  if (query.to) {
-    const toDate = calendarDate(query.to);
-    if (toDate) rows = rows.filter((row) => !dateForRecord(row) || dateForRecord(row)! <= toDate);
+  if (toDate) {
+    rows = rows.filter((row) => !dateForRecord(row) || dateForRecord(row)! <= toDate);
   }
 
   // All registers are automatically sorted in descending order according to date

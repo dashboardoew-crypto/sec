@@ -17,6 +17,17 @@ export const indiaDateKey = (value: Date = new Date()): string => {
 };
 
 /**
+ * Returns an inclusive { from, to } YYYY-MM-DD range in IST for the last N days (e.g. 15 => today - 14d .. today).
+ */
+export const recentDaysRange = (days = 15, referenceDate: Date = new Date()): { from: string; to: string } => {
+  const to = indiaDateKey(referenceDate);
+  const toUtc = new Date(`${to}T00:00:00Z`);
+  const safeDays = Math.max(1, Math.floor(days));
+  const from = new Date(toUtc.getTime() - (safeDays - 1) * 86_400_000).toISOString().slice(0, 10);
+  return { from, to };
+};
+ 
+/**
  * Robust date component parser supporting:
  * - YYYY-MM-DD, YYYY/MM/DD
  * - DD-MM-YYYY, DD/MM/YYYY, D-M-YYYY, D/M/YYYY

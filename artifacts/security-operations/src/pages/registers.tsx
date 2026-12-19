@@ -19,6 +19,7 @@ import {
   isBlankValue,
   isYes,
   overtimeMinutesFor,
+  recentDaysRange,
   timeToMinutes,
   toInputDate,
 } from '@/lib/date-utils';
@@ -137,7 +138,7 @@ export default function RegistersPage() {
   if (registers.isError) return <div className="p-5 md:p-8"><div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-sm text-destructive">Register library unavailable. <button onClick={() => registers.refetch()} className="font-semibold underline" data-testid="button-retry-registers">Retry</button></div></div>;
   if (isModule) return <ModuleLibrary module={moduleName!} registers={registers.data ?? []} onOpen={(s) => setLocation(`/registers/${s}`)} />;
   if (!definition) return <div className="p-8"><EmptyState title="Register not found" description="This register may have moved or is not available in this workspace." /></div>;
-  return <RegisterDetail definition={definition} />;
+  return <RegisterDetail key={definition.slug} definition={definition} />;
 }
 
 function ModuleLibrary({ module, registers, onOpen }: { module: 'security' | 'main-gate' | 'master'; registers: RegisterDefinition[]; onOpen: (slug: string) => void }) {
@@ -160,6 +161,9 @@ function ModuleLibrary({ module, registers, onOpen }: { module: 'security' | 'ma
 
 function RegisterFilters({
   hasNameField,
+  isMasterRegister,
+  defaultFrom,
+  defaultTo,
   searchDraft,
   search,
   from,
@@ -177,6 +181,9 @@ function RegisterFilters({
   onSortChange,
 }: {
   hasNameField: boolean;
+  isMasterRegister: boolean;
+  defaultFrom: string;
+  defaultTo: string;
   searchDraft: string;
   search: string;
   from: string;
@@ -193,6 +200,8 @@ function RegisterFilters({
   sortOrder: 'asc' | 'desc';
   onSortChange: (value: 'asc' | 'desc') => void;
 }) {
+  const isDefault15DayWindow = !isMasterRegister && from === defaultFrom && to === defaultTo;
+  const hasCustomFilter = Boolean(search) || (!isMasterRegister ? (from !== defaultFrom || to !== defaultTo) : Boolean(from || to));
   const activeFilters = [search ? `Name: ${search}` : '', from ? `From: ${from}` : '', to ? `To: ${to}` : ''].filter(Boolean);
   return <section className="mb-5 rounded-2xl border border-border bg-card p-3 shadow-sm" data-testid="register-filters">
     <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -202,9 +211,9 @@ function RegisterFilters({
         {searchDraft && <button type="button" onClick={onClearSearch} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Clear search"><X size={15} /></button>}
         <button type="submit" className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90" data-testid="button-apply-search">Filter</button>
       </form>}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button onClick={onToggleFilters} className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold ${showFilters || from || to ? 'border-primary/40 bg-primary/10 text-primary' : 'border-border hover:bg-muted'}`} data-testid="button-toggle-filters"><SlidersHorizontal size={15} /> Filters {activeFilters.length > 1 && <span className="grid size-5 place-items-center rounded-full bg-primary text-[10px] text-primary-foreground">{activeFilters.length}</span>}<ChevronDown size={14} className={showFilters ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>
-        {activeFilters.length > 0 && <button onClick={onClearFilters} className="rounded-xl border border-border px-3 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted" data-testid="button-clear-filters">Clear all</button>}
+        {hasCustomFilter && <button onClick={onClearFilters} className="rounded-xl border border-border px-3 py-2.5 text-xs font-semibold text-muted-foreground hover:bg-muted" data-testid="button-clear-filters">{isMasterRegister ? 'Clear all' : 'Reset (15 days)'}</button>}
         <div className="flex items-center gap-1 rounded-xl border border-border p-1" aria-label="Sort records">
           {([['desc', 'Descending (Date)'], ['asc', 'Ascending (Date)']] as const).map(([value, label]) => <button key={value} onClick={() => onSortChange(value)} className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${sortOrder === value ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`} data-testid={`button-sort-${value}`}>{label}</button>)}
         </div>
@@ -214,7 +223,7 @@ function RegisterFilters({
     {showFilters && <div className="mt-3 grid gap-4 rounded-xl border border-border bg-muted/30 p-4 md:grid-cols-[1fr_1fr_auto_auto] md:items-end" data-testid="filter-panel">
       <label><span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><CalendarDays size={13} /> From date</span><input type="date" value={from} onChange={(event) => onFromChange(event.target.value)} className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-primary" data-testid="input-from-date" /></label>
       <label><span className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><CalendarDays size={13} /> To date</span><input type="date" value={to} onChange={(event) => onToChange(event.target.value)} className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-primary" data-testid="input-to-date" /></label>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => {
@@ -226,10 +235,36 @@ function RegisterFilters({
         >
           Today
         </button>
+        {!isMasterRegister && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                onFromChange(defaultFrom);
+                onToChange(defaultTo);
+              }}
+              className={`h-[42px] whitespace-nowrap rounded-lg border px-3 text-xs font-semibold ${isDefault15DayWindow ? 'border-primary bg-primary text-primary-foreground' : 'border-primary/30 bg-primary/10 text-primary hover:bg-primary/20'}`}
+              data-testid="button-last-15-days"
+            >
+              Last 15 Days
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onFromChange('');
+                onToChange('');
+              }}
+              className={`h-[42px] whitespace-nowrap rounded-lg border px-3 text-xs font-semibold ${!from && !to ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
+              data-testid="button-all-dates"
+            >
+              All Dates
+            </button>
+          </>
+        )}
       </div>
-      <div className="text-xs text-muted-foreground"><div className="font-semibold text-foreground">Search and date filters</div><p className="mt-1 max-w-xs leading-relaxed">Filters only hide non-matching rows. They never delete register data.</p></div>
+      <div className="text-xs text-muted-foreground"><div className="font-semibold text-foreground">Search and date filters</div><p className="mt-1 max-w-xs leading-relaxed">Registers default to the last 15 days for faster loading. Pick custom dates or All Dates anytime.</p></div>
     </div>}
-    {activeFilters.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"><span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Active</span>{activeFilters.map((filter) => <span key={filter} className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs text-primary">{filter}{filter.startsWith('Search:') && <button onClick={onClearSearch} className="rounded-full hover:bg-primary/15" aria-label="Remove search filter"><X size={12} /></button>}</span>)}</div>}
+    {activeFilters.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3"><span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Active</span>{isDefault15DayWindow && <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300" data-testid="badge-last-15-days">Last 15 days</span>}{activeFilters.map((filter) => <span key={filter} className="inline-flex items-center gap-1 rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs text-primary">{filter}{filter.startsWith('Search:') && <button onClick={onClearSearch} className="rounded-full hover:bg-primary/15" aria-label="Remove search filter"><X size={12} /></button>}</span>)}</div>}
   </section>;
 }
 
@@ -240,10 +275,21 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
   const editParams = useMemo(() => new URLSearchParams(location.split('?')[1] ?? ''), [location]);
   const editRecordId = editParams.get('edit');
   const highlightRecordId = editParams.get('highlightRecord') || editParams.get('highlight');
+  const isMasterRegister = definition.module === 'master';
+  const defaultRange = useMemo(
+    () => (isMasterRegister ? { from: '', to: '' } : recentDaysRange(15)),
+    [isMasterRegister],
+  );
+  const hasExplicitUrlDateOrTarget =
+    editParams.has('from') || editParams.has('to') || Boolean(editRecordId) || Boolean(highlightRecordId);
   const [search, setSearch] = useState('');
   const [searchDraft, setSearchDraft] = useState('');
-  const [from, setFrom] = useState(() => editParams.get('from') ?? '');
-  const [to, setTo] = useState(() => editParams.get('to') ?? '');
+  const [from, setFrom] = useState(() =>
+    hasExplicitUrlDateOrTarget ? (editParams.get('from') ?? '') : defaultRange.from,
+  );
+  const [to, setTo] = useState(() =>
+    hasExplicitUrlDateOrTarget ? (editParams.get('to') ?? '') : defaultRange.to,
+  );
   const [showFilters, setShowFilters] = useState(false);
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [dialog, setDialog] = useState<'create' | RegisterRecord | null>(null);
@@ -253,6 +299,7 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
   const params = useMemo(() => ({ name: hasNameField ? search || undefined : undefined, from: from || undefined, to: to || undefined, limit: 500 }), [hasNameField, search, from, to]);
   const recordsQuery = useListRegisterRecords(definition.slug, params, { query: { enabled: true, queryKey: getListRegisterRecordsQueryKey(definition.slug, params) } });
   const labourMasterParams = useMemo(() => ({ limit: 500 }), []);
+  const recentCrossCheckParams = useMemo(() => ({ from: recentDaysRange(30).from, limit: 250 }), []);
   const labourMasterQuery = useListRegisterRecords('labour-master', labourMasterParams, {
     query: {
       enabled: ['daily-attendance', 'chowk-labour'].includes(definition.slug),
@@ -283,20 +330,18 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
       queryKey: getListRegisterRecordsQueryKey('kothi-master', labourMasterParams),
     },
   });
-  const driverAttendanceParams = useMemo(() => ({ limit: 500 }), []);
-  const driverAttendanceQuery = useListRegisterRecords('driver-attendance', driverAttendanceParams, {
+  const driverAttendanceQuery = useListRegisterRecords('driver-attendance', recentCrossCheckParams, {
     query: {
       enabled: ['outgoing-vehicles', 'outgoing-vehicle-log', 'driver-attendance'].includes(definition.slug),
-      queryKey: getListRegisterRecordsQueryKey('driver-attendance', driverAttendanceParams),
+      queryKey: getListRegisterRecordsQueryKey('driver-attendance', recentCrossCheckParams),
       staleTime: 0,
     },
   });
 
-  const outgoingVehicleParams = useMemo(() => ({ limit: 500 }), []);
-  const activeVehiclesQuery = useListRegisterRecords('outgoing-vehicles', outgoingVehicleParams, {
+  const activeVehiclesQuery = useListRegisterRecords('outgoing-vehicles', recentCrossCheckParams, {
     query: {
       enabled: ['outgoing-vehicles', 'outgoing-vehicle-log', 'driver-attendance'].includes(definition.slug),
-      queryKey: getListRegisterRecordsQueryKey('outgoing-vehicles', outgoingVehicleParams),
+      queryKey: getListRegisterRecordsQueryKey('outgoing-vehicles', recentCrossCheckParams),
       staleTime: 0,
     },
   });
@@ -699,7 +744,7 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
   };
   const applySearch = () => setSearch(searchDraft.trim());
   const clearSearch = () => { setSearchDraft(''); setSearch(''); };
-  const clearFilters = () => { clearSearch(); setFrom(''); setTo(''); setShowFilters(false); };
+  const clearFilters = () => { clearSearch(); setFrom(defaultRange.from); setTo(defaultRange.to); setShowFilters(false); };
   useEffect(() => {
     if (!highlightRecordId || !records.length) return;
     const timer = window.setTimeout(() => {
@@ -732,7 +777,7 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
        </Link>
        <PageIntro eyebrow={moduleEyebrow(definition.module)} title={definition.title} description={definition.description} action={<div className="flex flex-wrap items-center gap-2">{['outgoing-vehicles', 'outgoing-vehicle-log', 'driver-attendance'].includes(definition.slug) && <Link href="/driver-board" className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300 shadow-sm transition" data-testid="button-open-driver-board" title="Open Real-time Driver & Fleet Board"><span className="size-2 rounded-full bg-emerald-500 animate-pulse" /><Car size={15} /> Live Fleet Board</Link>}{['mango-tree-meter', 'clinic-gate-meter'].includes(definition.slug) && <button type="button" onClick={() => setBreakdownModalOpen(true)} className="flex items-center gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-500/20 dark:text-red-400 shadow-sm transition" data-testid="button-breakdown"><AlertTriangle size={16} /> Breakdown</button>}{canCreateRegisterRecord(user?.role) ? <button onClick={() => setDialog(isSingletonSettings && records[0] ? records[0] : 'create')} className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:opacity-90" data-testid="button-add-record"><FilePlus2 size={16} /> {isSingletonSettings && records[0] ? 'Edit settings' : 'Add record'}</button> : <span className="rounded-lg border border-border bg-muted/45 px-3 py-2 text-xs font-semibold text-muted-foreground">Read-only access</span>}</div>} />
     {notice && <div className="mb-5 flex items-center gap-2 rounded-lg border border-[hsl(var(--chart-3))]/30 bg-[hsl(var(--chart-3))]/10 px-4 py-3 text-sm text-[hsl(var(--chart-3))]" data-testid="status-success"><Check size={16} />{notice}</div>}
-        <RegisterFilters hasNameField={hasNameField} searchDraft={searchDraft} search={search} from={from} to={to} showFilters={showFilters} onSearchDraftChange={setSearchDraft} onApplySearch={applySearch} onClearSearch={clearSearch} onFromChange={setFrom} onToChange={setTo} onToggleFilters={() => setShowFilters((value) => !value)} onClearFilters={clearFilters} onExport={exportCsv} sortOrder={sortOrder} onSortChange={setSortOrder} />
+        <RegisterFilters hasNameField={hasNameField} isMasterRegister={isMasterRegister} defaultFrom={defaultRange.from} defaultTo={defaultRange.to} searchDraft={searchDraft} search={search} from={from} to={to} showFilters={showFilters} onSearchDraftChange={setSearchDraft} onApplySearch={applySearch} onClearSearch={clearSearch} onFromChange={setFrom} onToChange={setTo} onToggleFilters={() => setShowFilters((value) => !value)} onClearFilters={clearFilters} onExport={exportCsv} sortOrder={sortOrder} onSortChange={setSortOrder} />
         {isVehicleRegister && activeVehiclesOnRoadCount > 0 && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 shadow-sm text-red-700 dark:text-red-300" data-testid="banner-active-dispatches">
             <div className="flex items-center gap-2.5">
@@ -808,9 +853,9 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[1100px] text-left">
-                <thead className="border-b border-border bg-muted/45">
+                <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 backdrop-blur-sm">
                   <tr>
                     {visibleFields.map((field) => (
                       <th

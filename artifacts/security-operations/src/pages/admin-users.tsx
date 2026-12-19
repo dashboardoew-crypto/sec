@@ -610,7 +610,7 @@ export default function AdminUsersPage() {
             </div>
 
             <form onSubmit={(e) => void saveRegisterEmails(e)} className="space-y-4">
-              <div className="grid gap-3.5 max-h-[560px] overflow-y-auto pr-1">
+              <div className="grid gap-3.5 max-h-[1000px] overflow-y-auto pr-1">
                 {filteredRegisters.map((reg) => {
                   const isKeyMovement = reg.slug === 'key-movement';
                   const cfg = registerConfigsMap[reg.slug] ?? defaultRegisterConfig();

@@ -80,11 +80,14 @@ export type DriverMonthlyHoursSummary = {
   totalMinutes: number;
   totalHoursFormatted: string;
   totalHoursDecimal: number;
+  unit2Minutes: number;
+  unit2HoursFormatted: string;
   localMinutes: number;
   localHoursFormatted: string;
   outStationMinutes: number;
   outStationHoursFormatted: string;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalKm: number;
@@ -98,6 +101,7 @@ export type CarMonthlySummary = {
   carName: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;
@@ -112,6 +116,7 @@ export type CarConsolidatedSummary = {
   carName: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;
@@ -124,6 +129,7 @@ export type CarConsolidatedSummary = {
     monthLabel: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -136,6 +142,7 @@ export type LocationConsolidatedSummary = {
   location: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;
@@ -148,6 +155,7 @@ export type LocationConsolidatedSummary = {
     monthLabel: string;
     totalKm: number;
     totalTrips: number;
+    unit2Trips: number;
     localTrips: number;
     outStationTrips: number;
     totalMinutes: number;
@@ -162,6 +170,7 @@ export type LocationMonthlySummary = {
   location: string;
   totalKm: number;
   totalTrips: number;
+  unit2Trips: number;
   localTrips: number;
   outStationTrips: number;
   totalMinutes: number;

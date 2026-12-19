@@ -467,9 +467,9 @@ export function KothiReportModule() {
             </p>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="max-h-[1000px] overflow-auto">
             <table className="w-full border-collapse text-left text-xs" data-testid="table-kothi-person-summary">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur-sm">
                 <tr className="border-b border-border bg-muted/20 text-muted-foreground">
                   <th className="px-4 py-3 font-bold">Staff Member</th>
                   <th className="px-4 py-3 font-bold text-center">Total Days</th>
@@ -565,9 +565,9 @@ export function KothiReportModule() {
             )}
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="max-h-[1000px] overflow-auto">
             <table className="w-full border-collapse text-left text-xs" data-testid="table-kothi-detailed-records">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur-sm">
                 <tr className="border-b border-border bg-muted/20 text-muted-foreground">
                   <th className="px-4 py-3 font-bold">Date</th>
                   <th className="px-4 py-3 font-bold">Staff Member</th>
@@ -657,9 +657,9 @@ export function KothiReportModule() {
             </p>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="max-h-[1000px] overflow-auto">
             <table className="w-full border-collapse text-left text-xs" data-testid="table-kothi-monthly-summary">
-              <thead>
+              <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur-sm">
                 <tr className="border-b border-border bg-muted/20 text-muted-foreground">
                   <th className="px-4 py-3 font-bold">Month</th>
                   <th className="px-4 py-3 font-bold text-center">Total Days</th>

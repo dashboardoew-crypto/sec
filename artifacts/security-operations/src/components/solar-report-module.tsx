@@ -444,9 +444,9 @@ export function SolarReportModule() {
                   No solar cleaning records found for the selected filters.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="max-h-[1000px] overflow-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-border bg-muted/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                       <tr>
                         <th className="px-6 py-3.5">Month</th>
                         <th className="px-6 py-3.5">Total Man Power</th>
@@ -563,9 +563,9 @@ export function SolarReportModule() {
                   No worker records found for the selected filters.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="max-h-[1000px] overflow-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-border bg-muted/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                       <tr>
                         <th className="px-6 py-3.5">Cleaner / Worker</th>
                         <th className="px-6 py-3.5">Total Man Power</th>
@@ -640,9 +640,9 @@ export function SolarReportModule() {
                   No cleaning records found for the selected filters.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                <div className="max-h-[1000px] overflow-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-border bg-muted/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                       <tr>
                         <th className="px-4 py-3.5">Date</th>
                         <th className="px-4 py-3.5">Worker Name</th>

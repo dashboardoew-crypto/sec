@@ -706,9 +706,9 @@ export function LabourTrainingReportModule() {
           {data.personSummaries.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No worker attendance records match the current filters.</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[1060px] text-left text-xs">
-                <thead className="border-b border-border bg-muted/45 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                   <tr>
                     <th className="px-4 py-3">Person Name</th>
                     <th className="px-4 py-3">Register</th>
@@ -815,9 +815,9 @@ export function LabourTrainingReportModule() {
           {data.monthlySummaries.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No monthly records available.</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[920px] text-left text-xs">
-                <thead className="border-b border-border bg-muted/45 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                   <tr>
                     <th className="px-4 py-3">Month</th>
                     <th className="px-4 py-3">Unique Workers</th>
@@ -954,9 +954,9 @@ export function LabourTrainingReportModule() {
                 All attendance records in this filter pass pre-analysis with zero missing punches or exceptions!
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="max-h-[1000px] overflow-auto">
                 <table className="w-full min-w-[920px] text-left text-xs">
-                  <thead className="border-b border-border bg-muted/45 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                     <tr>
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3">Register</th>
@@ -1026,9 +1026,9 @@ export function LabourTrainingReportModule() {
           {data.areaSummaries.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No area or supervisor records available.</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[820px] text-left text-xs">
-                <thead className="border-b border-border bg-muted/45 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                   <tr>
                     <th className="px-4 py-3">Working Area</th>
                     <th className="px-4 py-3">Supervisor Name</th>
@@ -1076,9 +1076,9 @@ export function LabourTrainingReportModule() {
           {data.records.length === 0 ? (
             <div className="p-8 text-center text-sm text-muted-foreground">No records match the selected filters.</div>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="max-h-[1000px] overflow-auto">
               <table className="w-full min-w-[1160px] text-left text-xs">
-                <thead className="border-b border-border bg-muted/45 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[10px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                   <tr>
                     <th className="px-3 py-3">Date</th>
                     <th className="px-3 py-3">Register</th>

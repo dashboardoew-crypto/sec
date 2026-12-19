@@ -517,9 +517,9 @@ export function CarBreakdownReportModule() {
                 </div>
               ) : (
                 <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-                  <div className="overflow-x-auto">
+                  <div className="max-h-[1000px] overflow-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="border-b border-border bg-muted/40 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                      <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[11px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                         <tr>
                           <th className="px-4 py-3">Month</th>
                           <th className="px-4 py-3 text-center">Total Incidents</th>
@@ -603,9 +603,9 @@ export function CarBreakdownReportModule() {
                 </div>
               ) : (
                 <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-                  <div className="overflow-x-auto">
+                  <div className="max-h-[1000px] overflow-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="border-b border-border bg-muted/40 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                      <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[11px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                         <tr>
                           <th className="px-4 py-3">Vehicle Name</th>
                           <th className="px-4 py-3 text-center">Total Incidents</th>
@@ -683,9 +683,9 @@ export function CarBreakdownReportModule() {
                 </div>
               ) : (
                 <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-                  <div className="overflow-x-auto">
+                  <div className="max-h-[1000px] overflow-auto">
                     <table className="w-full text-left text-sm">
-                      <thead className="border-b border-border bg-muted/40 font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
+                      <thead className="sticky top-0 z-10 border-b border-border bg-muted/95 font-mono text-[11px] uppercase tracking-wider text-muted-foreground backdrop-blur-sm">
                         <tr>
                           <th className="px-4 py-3">Date</th>
                           <th className="px-4 py-3">Vehicle Name</th>
