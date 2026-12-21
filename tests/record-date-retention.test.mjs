@@ -275,12 +275,12 @@ test('Outgoing vehicles: in_date (In Time Date) is auto-selected to current date
   assert.equal(initialValues.in_date, '2026-11-28', 'in_date (In Time Date) autoselects to 28 Nov (the date edit option is opened)');
 });
 
-test('Security role can edit outgoing vehicle records after 10 days', () => {
+test('Security role can edit outgoing vehicle records after 10 days when incomplete, while completed entries lock after 7 days', () => {
   const canEditRecordHelper = (createdAtStr, role, slug, isTripOpen) => {
     if (role === 'super_admin' || role === 'hr' || role === 'admin') return true;
     const isVehicle = slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log';
     if (isVehicle && role === 'security' && isTripOpen) return true;
-    const windowDays = isVehicle && role === 'security' ? 30 : role === 'security' ? 3 : role === 'manager' ? 7 : 0;
+    const windowDays = isVehicle && role === 'security' ? 7 : role === 'security' ? 3 : role === 'manager' ? 7 : 0;
     const today = new Date('2026-11-28T00:00:00Z');
     const created = new Date(`${createdAtStr}T00:00:00Z`);
     const diffDays = Math.floor((today - created) / 86400000);
@@ -290,11 +290,78 @@ test('Security role can edit outgoing vehicle records after 10 days', () => {
   // Normal register 10 days ago (18 Nov to 28 Nov) -> Security blocked
   assert.equal(canEditRecordHelper('2026-11-18', 'security', 'key-movement', false), false);
 
-  // Outgoing vehicle 10 days ago with pending return (isTripOpen = true) -> Security allowed!
+  // Outgoing vehicle 10 days ago when incomplete / pending return -> Security allowed!
   assert.equal(canEditRecordHelper('2026-11-18', 'security', 'outgoing-vehicles', true), true);
 
-  // Outgoing vehicle 10 days ago even if completed (within 30 days window) -> Security allowed!
-  assert.equal(canEditRecordHelper('2026-11-18', 'security', 'outgoing-vehicles', false), true);
+  // Outgoing vehicle 10 days ago when completed (past 7 days window) -> Security locked!
+  assert.equal(canEditRecordHelper('2026-11-18', 'security', 'outgoing-vehicles', false), false);
+});
+
+test('Security role can edit incomplete outgoing vehicle entries after 7+ days while full entries lock after 7 days', () => {
+  const isBlank = (value) =>
+    value === undefined ||
+    value === null ||
+    (typeof value === 'string' && (value.trim() === '' || value.trim() === '—' || value.trim() === '-'));
+
+  const isOutgoingVehicleIncomplete = (data) => {
+    if (!data) return true;
+    if (
+      isBlank(data.driver_name) ||
+      isBlank(data.car_name) ||
+      isBlank(data.out_time) ||
+      isBlank(data.initial_reading) ||
+      isBlank(data.name_of_the_person_in_car) ||
+      isBlank(data.requested_by_whom) ||
+      isBlank(data.sign)
+    ) return true;
+    const st = String(data.station ?? data.station_choice ?? '').trim();
+    if (isBlank(st)) return true;
+    if (
+      !['unit 2', 'unit-2', 'unit2'].includes(st.toLowerCase()) &&
+      isBlank(data.station_name) &&
+      isBlank(data.location)
+    ) return true;
+    const finalNum = Number(data.final_reading);
+    if (isBlank(data.in_time) || isBlank(data.final_reading) || !Number.isFinite(finalNum) || finalNum <= 0) {
+      return true;
+    }
+    if (isBlank(data.in_date) && isBlank(data.out_date)) return true;
+    return false;
+  };
+
+  const canEditAfterDays = (daysAgo, role, slug, recordData) => {
+    const isVehicle = slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log';
+    if (isVehicle && role === 'security' && isOutgoingVehicleIncomplete(recordData)) return true;
+    const windowDays = isVehicle && role === 'security' ? 7 : 3;
+    return daysAgo <= windowDays;
+  };
+
+  const fullEntry = {
+    driver_name: 'SUNIL',
+    car_name: 'Dzire',
+    out_time: '10:10',
+    station: 'Local',
+    station_name: 'Yamunanagar',
+    initial_reading: 253103,
+    final_reading: 253108,
+    in_time: '10:45',
+    in_date: '2026-12-01',
+    name_of_the_person_in_car: 'Rukmani Devi',
+    requested_by_whom: 'Kothi',
+    sign: 'Jarnail Singh',
+  };
+
+  // Full entry at 7 days -> allowed; at 8 or 12 days (>7 days) -> locked
+  assert.equal(canEditAfterDays(7, 'security', 'outgoing-vehicles', fullEntry), true);
+  assert.equal(canEditAfterDays(8, 'security', 'outgoing-vehicles', fullEntry), false);
+  assert.equal(canEditAfterDays(12, 'security', 'outgoing-vehicles', fullEntry), false);
+
+  // Incomplete after 8+ or 45 days (missing in_date / sign / in_time / final_reading=0 / requested_by_whom) -> allowed!
+  assert.equal(canEditAfterDays(8, 'security', 'outgoing-vehicles', { ...fullEntry, in_date: '' }), true);
+  assert.equal(canEditAfterDays(45, 'security', 'outgoing-vehicles', { ...fullEntry, in_date: '' }), true);
+  assert.equal(canEditAfterDays(45, 'security', 'outgoing-vehicles', { ...fullEntry, sign: '—' }), true);
+  assert.equal(canEditAfterDays(45, 'security', 'outgoing-vehicles', { ...fullEntry, final_reading: 0 }), true);
+  assert.equal(canEditAfterDays(45, 'security', 'outgoing-vehicles', { ...fullEntry, requested_by_whom: '' }), true);
 });
 
 test('Super admin role has no locked fields when editing any register', () => {

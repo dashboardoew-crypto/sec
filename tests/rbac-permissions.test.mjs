@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+const SECURITY_15_DAY_ENTRY_SLUGS = new Set(['jack-register', 'service-bill']);
+
 // Entry edit window rules
 const editWindowForRole = (role) => {
   if (role === 'super_admin' || role === 'admin' || role === 'hr') return null; // unlimited
@@ -9,8 +11,16 @@ const editWindowForRole = (role) => {
   return undefined;
 };
 
+const entryBackdateDaysForRole = (role, registerSlug) => {
+  if (role === 'super_admin' || role === 'admin' || role === 'hr') return null;
+  if (registerSlug && SECURITY_15_DAY_ENTRY_SLUGS.has(registerSlug) && (role === 'security' || role === 'manager')) {
+    return 15;
+  }
+  return editWindowForRole(role);
+};
+
 // Validates whether record date is acceptable for creation
-const isEntryDate = (selectedDateStr, role, todayStr = '2026-11-18') => {
+const isEntryDate = (selectedDateStr, role, todayStr = '2026-11-18', registerSlug) => {
   if (!selectedDateStr) return false;
   const today = new Date(`${todayStr}T00:00:00Z`);
   const target = new Date(`${selectedDateStr}T00:00:00Z`);
@@ -19,7 +29,7 @@ const isEntryDate = (selectedDateStr, role, todayStr = '2026-11-18') => {
   // Future dates strictly disallowed
   if (diffDays < 0) return false;
 
-  const windowDays = editWindowForRole(role);
+  const windowDays = entryBackdateDaysForRole(role, registerSlug);
   if (windowDays === null) return true; // admin/hr
   if (windowDays === undefined) return false;
 
@@ -78,4 +88,16 @@ test('Super admin role has unrestricted access across all modules and registers'
   assert.strictEqual(canAccessModule('super_admin', 'master'), true);
   assert.strictEqual(canAccessModule('super_admin', 'hr'), true);
   assert.strictEqual(editWindowForRole('super_admin'), null, 'Super admin has unlimited edit window');
+});
+
+test('Security role can add new records up to 15 days prior for jack-register and service-bill only', () => {
+  const today = '2026-12-21';
+  for (const slug of ['jack-register', 'service-bill']) {
+    assert.strictEqual(isEntryDate('2026-12-21', 'security', today, slug), true, `${slug}: today allowed`);
+    assert.strictEqual(isEntryDate('2026-12-06', 'security', today, slug), true, `${slug}: 15 days ago allowed`);
+    assert.strictEqual(isEntryDate('2026-12-05', 'security', today, slug), false, `${slug}: 16 days ago blocked`);
+    assert.strictEqual(isEntryDate('2026-12-22', 'security', today, slug), false, `${slug}: future date blocked`);
+  }
+  assert.strictEqual(isEntryDate('2026-12-10', 'security', today, 'outgoing-vehicles'), false, 'Other registers remain 3 days for security');
+  assert.strictEqual(isEntryDate('2026-12-18', 'security', today, 'outgoing-vehicles'), true, 'Other registers allow 3 days for security');
 });

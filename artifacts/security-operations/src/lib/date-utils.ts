@@ -98,23 +98,34 @@ export const toInputDate = (value: unknown): string => {
   return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 };
 
+const SECURITY_15_DAY_ENTRY_SLUGS = new Set(['jack-register', 'service-bill']);
+
+export const entryBackdateDaysForRole = (role?: string, registerSlug?: string): number | undefined => {
+  if (role === 'super_admin' || role === 'admin' || role === 'hr') return undefined;
+  if (registerSlug && SECURITY_15_DAY_ENTRY_SLUGS.has(registerSlug) && (role === 'security' || role === 'manager')) {
+    return 15;
+  }
+  return role === 'manager' ? 7 : 3;
+};
+
 /**
  * Bounds for record date inputs:
  * - Admin / HR: any past date up to today (min undefined)
- * - Manager: up to 7 days prior up to today
- * - Security (or default): up to 3 days prior up to today
+ * - Security on Jack Register OEW & Service Bill Entry: up to 15 days prior up to today
+ * - Manager: up to 7 days prior (15 days on Jack Register OEW & Service Bill Entry) up to today
+ * - Security (default): up to 3 days prior up to today
  * Strictly no future dates allowed.
  */
-export const entryDateBounds = (role?: string) => {
+export const entryDateBounds = (role?: string, registerSlug?: string) => {
   const today = indiaDateKey(new Date());
   const todayStart = new Date(`${today}T00:00:00Z`);
   if (role === 'super_admin') {
     return { min: undefined, max: undefined };
   }
-  if (role === 'admin' || role === 'hr') {
+  const days = entryBackdateDaysForRole(role, registerSlug);
+  if (days === undefined) {
     return { min: undefined, max: today };
   }
-  const days = role === 'manager' ? 7 : 3;
   return {
     min: new Date(todayStart.getTime() - days * 86_400_000).toISOString().slice(0, 10),
     max: today,
@@ -193,6 +204,48 @@ export const isBlankValue = (value: unknown): boolean =>
   value === undefined ||
   value === null ||
   (typeof value === 'string' && (value.trim() === '' || value.trim() === '—' || value.trim() === '-'));
+
+/**
+ * Test whether an outgoing vehicle record is missing any required / completion fields ("not entered full")
+ */
+export const isOutgoingVehicleIncomplete = (data?: Record<string, unknown>): boolean => {
+  if (!data) return true;
+  if (
+    isBlankValue(data.driver_name) ||
+    isBlankValue(data.car_name) ||
+    isBlankValue(data.out_time) ||
+    isBlankValue(data.initial_reading) ||
+    isBlankValue(data.name_of_the_person_in_car) ||
+    isBlankValue(data.requested_by_whom) ||
+    isBlankValue(data.sign)
+  ) {
+    return true;
+  }
+  const st = String(data.station ?? data.station_choice ?? '').trim();
+  if (isBlankValue(st)) return true;
+  if (
+    st.toLowerCase() !== 'unit 2' &&
+    st.toLowerCase() !== 'unit-2' &&
+    st.toLowerCase() !== 'unit2' &&
+    isBlankValue(data.station_name) &&
+    isBlankValue(data.location)
+  ) {
+    return true;
+  }
+  const finalReadingNum = Number(data.final_reading);
+  if (
+    isBlankValue(data.in_time) ||
+    isBlankValue(data.final_reading) ||
+    !Number.isFinite(finalReadingNum) ||
+    finalReadingNum <= 0
+  ) {
+    return true;
+  }
+  if (isBlankValue(data.in_date) && isBlankValue(data.out_date)) {
+    return true;
+  }
+  return false;
+};
 
 /**
  * Test whether a value represents boolean Yes

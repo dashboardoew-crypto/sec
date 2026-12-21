@@ -24,7 +24,49 @@ router.use(["/dashboard", "/activity", "/registers", "/hr", "/admin", "/payments
 const canAccessDefinition = (req: Request, definition: RegisterDefinition) =>
   canAccessModule(req.user?.role, definition.module);
 
-const isBlankValue = (val: unknown) => val === undefined || val === null || String(val).trim() === "";
+const isBlankValue = (val: unknown) =>
+  val === undefined ||
+  val === null ||
+  (typeof val === "string" ? (val.trim() === "" || val.trim() === "—" || val.trim() === "-") : String(val).trim() === "");
+
+const isOutgoingVehicleIncomplete = (data?: Record<string, unknown>): boolean => {
+  if (!data) return true;
+  if (
+    isBlankValue(data.driver_name) ||
+    isBlankValue(data.car_name) ||
+    isBlankValue(data.out_time) ||
+    isBlankValue(data.initial_reading) ||
+    isBlankValue(data.name_of_the_person_in_car) ||
+    isBlankValue(data.requested_by_whom) ||
+    isBlankValue(data.sign)
+  ) {
+    return true;
+  }
+  const st = String(data.station ?? data.station_choice ?? "").trim();
+  if (isBlankValue(st)) return true;
+  if (
+    st.toLowerCase() !== "unit 2" &&
+    st.toLowerCase() !== "unit-2" &&
+    st.toLowerCase() !== "unit2" &&
+    isBlankValue(data.station_name) &&
+    isBlankValue(data.location)
+  ) {
+    return true;
+  }
+  const finalReadingNum = Number(data.final_reading);
+  if (
+    isBlankValue(data.in_time) ||
+    isBlankValue(data.final_reading) ||
+    !Number.isFinite(finalReadingNum) ||
+    finalReadingNum <= 0
+  ) {
+    return true;
+  }
+  if (isBlankValue(data.in_date) && isBlankValue(data.out_date)) {
+    return true;
+  }
+  return false;
+};
 
 const referenceMasterSlugs = ["labour-master", "driver-master", "security-master", "key-master", "kothi-master"];
 const canReadDefinition = (req: Request, definition: RegisterDefinition) =>
@@ -423,7 +465,7 @@ const inputDataForRole = (
   if (preservedData && ["manager", "security"].includes(req.user?.role ?? "")) {
     const sanitized = { ...data };
     for (const field of definition.fields) {
-      if (isNameField(field.key) && preservedData[field.key] !== undefined) sanitized[field.key] = preservedData[field.key];
+      if (isNameField(field.key) && !isBlankValue(preservedData[field.key])) sanitized[field.key] = preservedData[field.key];
     }
     if (preservedData.date !== undefined) sanitized.date = preservedData.date;
     if (preservedData.date_of_in_time !== undefined) sanitized.date_of_in_time = preservedData.date_of_in_time;
@@ -917,14 +959,23 @@ const editWindowForRole = (role: string | undefined, definition?: RegisterDefini
   if (role === "manager") return 7;
   if (role === "security") {
     if (definition?.slug === "outgoing-vehicles" || definition?.slug === "outgoing-vehicle-log") {
-      return 30; // Security can edit outgoing vehicles after 10 days (up to 30 days)
+      return 7; // Completed outgoing vehicles lock after 7 days; incomplete remain editable anytime
     }
     return 3;
   }
   return undefined;
 };
 
-const isEntryDate = (value: string | null, role?: string) => {
+const security15DayEntrySlugs = ["jack-register", "service-bill"] as const;
+
+const entryBackdateDaysForRole = (role?: string, slug?: string) => {
+  if (slug && security15DayEntrySlugs.includes(slug as typeof security15DayEntrySlugs[number]) && (role === "security" || role === "manager")) {
+    return 15;
+  }
+  return role === "manager" ? 7 : 3;
+};
+
+const isEntryDate = (value: string | null, role?: string, slug?: string) => {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) return false;
@@ -935,7 +986,7 @@ const isEntryDate = (value: string | null, role?: string) => {
   // Admin & HR can enter any past date
   if (role === "admin" || role === "hr") return true;
   const todayStart = new Date(`${today}T00:00:00.000Z`);
-  const days = role === "manager" ? 7 : 3;
+  const days = entryBackdateDaysForRole(role, slug);
   const earliest = new Date(todayStart.getTime() - days * 86_400_000).toISOString().slice(0, 10);
   return value >= earliest;
 };
@@ -951,9 +1002,8 @@ const canEditRecord = (
   if (definition?.module === "master" && role === "manager") return true;
   const isVehicle = definition?.slug === "outgoing-vehicles" || definition?.slug === "outgoing-vehicle-log";
   if (isVehicle && role === "security") {
-    // If outgoing vehicle trip is pending return (no in_time or final_reading), allow editing anytime
-    const isTripOpen = !recordData?.in_time || !recordData?.final_reading;
-    if (isTripOpen) return true;
+    // Allow security to edit incomplete outgoing vehicle entries anytime (even after 7/30 days)
+    if (isOutgoingVehicleIncomplete(recordData)) return true;
   }
   const today = dateInIndia(new Date());
   const windowDays = editWindowForRole(role, definition);
@@ -1595,11 +1645,12 @@ router.post("/registers/:slug/records", async (req: Request, res: Response) => {
   if (!canAccessDefinition(req, definition)) return res.status(403).json({ error: "This role cannot access that module" });
   const isSuperAdmin = req.user?.role === "super_admin";
   const selectedDate = calendarDate(body.data.date as string | undefined);
-  if (!isEntryDate(selectedDate, req.user?.role)) {
+  if (!isEntryDate(selectedDate, req.user?.role, slug)) {
+    const allowedDays = entryBackdateDaysForRole(req.user?.role, slug);
     const errorMsg = req.user?.role === "manager"
-      ? "Managers can only add records from today or up to 7 days prior. Future dates are not allowed."
+      ? `Managers can only add records from today or up to ${allowedDays} days prior. Future dates are not allowed.`
       : req.user?.role === "security"
-        ? "Security staff can only add records from today or up to 3 days prior. Future dates are not allowed."
+        ? `Security staff can only add records from today or up to ${allowedDays} days prior. Future dates are not allowed.`
         : "Future dates are not allowed.";
     return res.status(400).json({ error: errorMsg });
   }
@@ -1794,7 +1845,7 @@ router.patch("/registers/:slug/records/:id", async (req: Request, res: Response)
     return res.status(403).json({
       error: req.user?.role === "security"
         ? (isVehicleSlug
-            ? "Security staff can only edit outgoing vehicle records from the last 30 days."
+            ? "Security staff can only edit completed outgoing vehicle records from the last 7 days. Incomplete entries remain editable anytime."
             : "Security staff can only edit records from the last 3 days.")
         : req.user?.role === "admin"
           ? "This record cannot be edited"

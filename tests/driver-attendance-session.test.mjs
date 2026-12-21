@@ -49,6 +49,8 @@ const validateDriverAttendanceUpdate = ({ recordId, driverName, outTime, existin
     }
   }
 
+
+
   // If entering out_time, check if driver is currently outside on an incomplete outgoing vehicle trip
   if (cleanName && !isOutTimeBlank && activeVehicleTrips) {
     const blockingTrip = activeVehicleTrips.find((rec) => {

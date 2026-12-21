@@ -17,6 +17,7 @@ import {
   formatTotalDays,
   indiaDateKey,
   isBlankValue,
+  isOutgoingVehicleIncomplete,
   isYes,
   overtimeMinutesFor,
   recentDaysRange,
@@ -28,7 +29,7 @@ const editWindowForRole = (role?: string, slug?: string) => {
   if (role === 'super_admin' || role === 'admin' || role === 'hr') return null;
   if (role === 'manager') return 7;
   if (role === 'security') {
-    if (slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log') return 30; // Security can edit outgoing vehicles after 10 days
+    if (slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log') return 7; // Completed outgoing vehicles lock after 7 days; incomplete remain editable anytime
     return 3;
   }
   return undefined;
@@ -46,9 +47,8 @@ const canEditRecord = (
   if (module === 'master' && ['manager'].includes(role ?? '')) return true;
   const isVehicle = slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log';
   if (isVehicle && role === 'security') {
-    // If outgoing vehicle trip is pending return (no in_time or final_reading), allow editing anytime
-    const isTripOpen = !recordData?.in_time || !recordData?.final_reading;
-    if (isTripOpen) return true;
+    // Allow security to edit incomplete outgoing vehicle entries anytime (even after 7/30 days)
+    if (isOutgoingVehicleIncomplete(recordData)) return true;
   }
   const windowDays = editWindowForRole(role, slug);
   if (windowDays === null) return true;
@@ -77,7 +77,7 @@ const editWindowLabel = (role?: string, module?: RegisterDefinition['module'], s
   : module === 'master' && ['admin', 'manager', 'hr'].includes(role ?? '')
   ? 'anytime'
   : role === 'hr' || role === 'admin' ? 'anytime'
-  : role === 'security' ? (slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log' ? '30 days (or while pending return)' : 'today only (current date)')
+  : role === 'security' ? (slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log' ? '7 days (or anytime if incomplete)' : 'today only (current date)')
   : role === 'manager' ? '7 days' : 'your access window';
 const moduleLabel = (module: RegisterDefinition['module']) => module === 'security' ? 'Security operations' : module === 'main-gate' ? 'Main gate security' : 'Master data';
 const moduleTitle = (module: RegisterDefinition['module']) => module === 'security' ? 'Security registers' : module === 'main-gate' ? 'Main gate registers' : 'Master registers';
@@ -1058,7 +1058,7 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
                                         ? 'Super Admin: Unrestricted Edit'
                                         : user?.role === 'admin'
                                           ? 'Edit record'
-                                          : `Edit within ${editWindowLabel(user?.role, definition.module)} of entry`
+                                          : `Edit within ${editWindowLabel(user?.role, definition.module, definition.slug)} of entry`
                                     }
                                   >
                                     <Edit3 size={14} />
@@ -1084,7 +1084,7 @@ function RegisterDetail({ definition }: { definition: RegisterDefinition }) {
                                 {!editable && !deletable && !isSuperAdmin && (user?.role === 'manager' || user?.role === 'security') ? (
                                   <span
                                     className="inline-flex items-center gap-1 px-2 py-2 text-[10px] font-medium text-muted-foreground"
-                                    title={`Editing and deletion are locked after ${editWindowLabel(user?.role, definition.module)}`}
+                                    title={`Editing and deletion are locked after ${editWindowLabel(user?.role, definition.module, definition.slug)}`}
                                   >
                                     <LockKeyhole size={13} /> Locked
                                   </span>
@@ -1261,29 +1261,7 @@ export const isRecordIncomplete = (
 
   // 8. Outgoing Vehicles Register
   if (slug === 'outgoing-vehicles' || slug === 'outgoing-vehicle-log') {
-    if (
-      isBlankValue(data.driver_name) ||
-      isBlankValue(data.car_name) ||
-      isBlankValue(data.initial_reading) ||
-      isBlankValue(data.name_of_the_person_in_car)
-    ) {
-      return true;
-    }
-    const st = String(data.station ?? data.station_choice ?? '').trim();
-    if (isBlankValue(st)) return true;
-    if (
-      st.toLowerCase() !== 'unit 2' &&
-      st.toLowerCase() !== 'unit-2' &&
-      isBlankValue(data.station_name) &&
-      isBlankValue(data.location)
-    ) {
-      return true;
-    }
-    // Until both in_time and final_reading are entered, the outgoing vehicle record is incomplete/active and must be red!
-    if (isBlankValue(data.in_time) || isBlankValue(data.final_reading)) {
-      return true;
-    }
-    return false;
+    return isOutgoingVehicleIncomplete(data);
   }
 
   // 9. Car Breakdowns
@@ -2451,7 +2429,7 @@ function RecordDialog({
         <div className="grid gap-4 p-6 sm:grid-cols-2">
           {orderedFields.map((field) => {
             const isDateFieldLocked = !isSuperAdmin && Boolean(initial) && (field.key === 'date' || (definition.slug === 'driver-attendance' && field.key === 'date_of_in_time'));
-            const isNameFieldLocked = !isSuperAdmin && Boolean(initial) && ['manager', 'security'].includes(role ?? '') && isNameField(field);
+            const isNameFieldLocked = !isSuperAdmin && Boolean(initial) && ['manager', 'security'].includes(role ?? '') && isNameField(field) && !isBlankValue(initial?.data?.[field.key]);
             const isFieldLocked = isDateFieldLocked || isNameFieldLocked;
             return (
               <FieldInput
@@ -2479,6 +2457,7 @@ function RecordDialog({
                 onRetryAttendance={onRetryAttendance}
                 selectedDateFormatted={selectedDateDmy && selectedDateDmy !== '—' ? selectedDateDmy : selectedDateRaw}
                 role={role}
+                registerSlug={definition.slug}
                 overrideAttendance={overrideAttendance}
                 onToggleOverride={() => setOverrideAttendance((prev) => !prev)}
                 currentlyPunchedInDrivers={currentlyPunchedInDrivers}
@@ -2637,6 +2616,7 @@ function FieldInput({
   onRetryAttendance,
   selectedDateFormatted,
   role,
+  registerSlug,
   overrideAttendance,
   onToggleOverride,
   currentlyPunchedInDrivers,
@@ -2664,6 +2644,7 @@ function FieldInput({
   onRetryAttendance?: () => void;
   selectedDateFormatted?: string;
   role?: string;
+  registerSlug?: string;
   overrideAttendance?: boolean;
   onToggleOverride?: () => void;
   currentlyPunchedInDrivers?: Set<string>;
@@ -2708,7 +2689,7 @@ function FieldInput({
     : options;
 
   const rendersSelect = field.type === 'select' || field.key === 'labour_name' || (isOutgoingVehicleDriver && !field.derived);
-  const dateBounds = isDateField ? (role === 'super_admin' ? undefined : entryDateBounds(role)) : undefined;
+  const dateBounds = isDateField ? (role === 'super_admin' ? undefined : entryDateBounds(role, registerSlug)) : undefined;
 
   return (
     <label className={field.type === 'textarea' ? 'sm:col-span-2' : ''}>
